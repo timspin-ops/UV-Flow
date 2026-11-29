@@ -228,6 +228,7 @@
         <div id="toolButtons" class="col-btns"></div>
 
         <div class="row-btns" id="seamAssistRow">
+          <button id="btnSnapToggle" class="active" data-help="Snap ON locks seams along clean quad topology flow and parallel rings. Snap OFF lets you draw or slide seams freely.">Snap: ON</button>
           <button id="btnFlipLoop" data-help="Shortcut: Tab. Flips Cut Ring Loop between horizontal ring and lengthwise flow.">Flip Loop (Tab)</button>
           <button id="btnHoldRotate" data-help="Shortcut: Hold Space or Shift while drawing a seam to rotate around the back without losing your seam!">Rotate (Space)</button>
         </div>
@@ -260,6 +261,7 @@
         <div class="vp-label">3D Model + Stretch Colors</div>
         <div class="vp-sync" id="sync3dBadge">Face #0</div>
         <canvas id="glCanvas" class="vp-canvas"></canvas>
+        <canvas id="lassoCanvas" class="vp-canvas" style="position:absolute;inset:0;pointer-events:none;z-index:3;"></canvas>
         <div class="vp-morph-bar">
           <button id="btnAnimUnwrap" class="primary" style="padding:4px 9px;" data-help="Smoothly animates the 3D dinosaur peeling open into the flat 2D UV map (and wrapping back)!">&#9654; Animate Unwrap</button>
           <span style="color:var(--muted);">Wrap</span>
@@ -365,11 +367,11 @@
 
   const TOOLS = [
     { id: 'orbit',  name: 'Inspect / Orbit', desc: 'Rotate only (never cuts)',     help: 'Safe view mode: drag to rotate, scroll/pinch to zoom, hover to sync 3D <-> 2D spots.' },
-    { id: 'moveSeam',name:'Move Seam',       desc: 'Grab & slide orange seam',     help: 'Hover any orange seam (lights up cyan) and drag across the model to slide that seam loop live!' },
-    { id: 'pencil', name: 'Draw Seam Cut',   desc: 'Hold Space/Shift to rotate',   help: 'Draw a magenta seam cut. Hold Space or Shift anytime to spin the dino around to the back, then release to keep drawing!' },
+    { id: 'moveSeam',name:'Move Seam',       desc: 'Click, slash, or circle seam', help: 'Tap near an orange seam (36px grab!), or slash/circle around a seam to select it, then drag to slide it!' },
+    { id: 'pencil', name: 'Draw Seam Cut',   desc: 'Hold Space/Shift to rotate',   help: 'Draw a magenta seam cut. Toggle Snap ON/OFF for quad-aligned or freehand cuts. Hold Space/Shift to rotate!' },
     { id: 'loop',   name: 'Cut Limb Ring',   desc: 'Press Tab to flip direction',  help: 'Hover any edge to preview a yellow loop. Move near the edge direction you want, or press Tab to flip ring/lengthwise!' },
     { id: 'relax',  name: 'Smooth Brush',    desc: 'Paint away red stretch',       help: 'Brush over Red/Yellow triangles on the 3D model or 2D sheet to relax stretch cleanly with 0 foldovers.' },
-    { id: 'erase',  name: 'Erase Seam',      desc: 'Stitch seam back together',    help: 'Drag across orange seam lines to remove them and merge pieces back together.' }
+    { id: 'erase',  name: 'Erase Seam',      desc: 'Slash or circle seams to cut', help: 'Slash straight through or draw a lasso circle around orange seams to remove them in one swipe!' }
   ];
 
   const sub3 = (a, b) => [a[0]-b[0], a[1]-b[1], a[2]-b[2]];
@@ -712,7 +714,7 @@
     return islands;
   }
 
-  function shortestEdgePath(mesh, topo, startV, goalV) {
+  function shortestEdgePath(mesh, topo, startV, goalV, snapQuad = true) {
     if (startV === goalV) return [];
     const dist = new Map([[startV, 0]]), prev = new Map(), vis = new Set(), front = [[startV, 0]];
     while (front.length && vis.size < 5000) {
@@ -722,7 +724,8 @@
       const p0 = mesh.positions[cur];
       for (const ek of topo.v2e[cur]) {
         const [a, b] = parseEdge(ek), nb = a === cur ? b : a; if (vis.has(nb)) continue;
-        const w = Math.max(1e-5, len3(sub3(mesh.positions[nb], p0))) * (topo.e2q.has(ek) ? 0.85 : 1.0);
+        const quadMult = snapQuad ? (topo.e2q.has(ek) ? 0.68 : 1.35) : 1.0;
+        const w = Math.max(1e-5, len3(sub3(mesh.positions[nb], p0))) * quadMult;
         const nc = cost + w; if (nc < (dist.get(nb) ?? Infinity)) { dist.set(nb, nc); prev.set(nb, [cur, ek]); front.push([nb, nc]); }
       }
     }
