@@ -161,7 +161,7 @@
     <span class="brand">QuadWrap</span>
     <span id="meshInfo" class="badge">Dinosaur</span>
     <span id="foldBadge" class="badge ok">0 Foldovers ✓</span>
-    <span id="seamPauseBadge" class="badge pause" style="display:none;">Seam Paused — Rotating (Release Space/Shift)</span>
+    <span id="seamPauseBadge" class="badge pause" style="display:none;">Seam Paused — Rotating (Release Space)</span>
     <span id="lockBadge" class="badge">UVs Unlocked</span>
     <div class="spacer"></div>
     <button id="btnToggleUV" class="active" data-help="Show or hide the flat 2D UV sheet beside the 3D model.">2D UV View</button>
@@ -202,6 +202,7 @@
 
         <button id="btnShuffleLayout" class="primary" data-help="Keeps the same piece count (e.g. 1 piece) while moving seams to different places so you get a new 2D shape.">Try Another Layout</button>
         <div id="layoutNameBadge" class="badge" style="text-align:center;">Belly Cut (1-Piece)</div>
+        <label class="toggle" data-help="Automatically detects tubes (arms, legs, tail, neck) and flat panels, unrolling them into clean upright paintable strips instead of curved blobs."><span>Smart Shape Fit (Tubes &amp; Flat)</span><input type="checkbox" id="ovSmartShapes" checked /></label>
 
         <div class="slider-row">
           <div class="slider-head"><span>Space Between Pieces</span><span id="lblGap">2%</span></div>
@@ -229,8 +230,8 @@
 
         <div class="row-btns" id="seamAssistRow">
           <button id="btnSnapToggle" class="active" data-help="Snap ON locks seams along clean quad topology flow and parallel rings. Snap OFF lets you draw or slide seams freely.">Snap: ON</button>
-          <button id="btnFlipLoop" data-help="Shortcut: Tab. Flips Cut Ring Loop between horizontal ring and lengthwise flow.">Flip Loop (Tab)</button>
-          <button id="btnHoldRotate" data-help="Shortcut: Hold Space or Shift while drawing a seam to rotate around the back without losing your seam!">Rotate (Space)</button>
+          <button id="btnFlipLoop" data-help="Shortcut: Tab. Rotates Cut Limb Ring angle by 45° (8 directions) to cross or follow limbs cleanly.">Rotate Loop 45° (Tab)</button>
+          <button id="btnHoldRotate" data-help="Shortcut: Hold Space while seaming (or Shift while drawing) to rotate around the back without losing your seam!">Rotate (Space)</button>
         </div>
       </div>
 
@@ -298,6 +299,7 @@
       <label class="toggle" data-help="Shows the polygon mesh lines."><span>Mesh Grid</span><input type="checkbox" id="ovWire" /></label>
       <label class="toggle" data-help="Shows your painted/test texture on the 3D model and 2D sheet."><span>Painted Texture</span><input type="checkbox" id="ovTex" /></label>
       <label class="toggle" data-help="Checks for blurry areas or color mismatches across seams before export."><span>Validate Paint</span><input type="checkbox" id="ovVal" /></label>
+      <label class="toggle" data-help="Draws mini 3D reference diagrams right inside the 2D UV map and exported PNG showing where each flat piece comes from on the 3D model (re-arranges pieces automatically to fit)."><span>3D Origin Diagrams</span><input type="checkbox" id="ovDiagrams" checked /></label>
 
       <div class="sec-title" style="margin-top:4px;">Detail Boost (Piece #1)</div>
       <div id="prioButtons" class="row-btns"></div>
@@ -336,6 +338,7 @@
     </div>
     <label class="toggle"><span>Include UV Wireframe</span><input type="checkbox" id="pngWire" checked /></label>
     <label class="toggle"><span>Include Piece Labels</span><input type="checkbox" id="pngLabels" checked /></label>
+    <label class="toggle"><span>Include 3D Origin Diagrams</span><input type="checkbox" id="pngDiagrams" checked /></label>
     <label class="toggle"><span>Lock UVs on Export (Recommended)</span><input type="checkbox" id="pngLock" checked /></label>
     <div class="row-btns" style="margin-top:4px;">
       <button id="btnClosePng">Close</button>
@@ -348,9 +351,11 @@
   <div class="panel modal">
     <h3>Quick Controls &amp; Shortcuts</h3>
     <div class="guide-item"><b>Animate Unwrap / Wrap:</b> Click <b>Animate Unwrap</b> under the 3D view (or drag the 0%–100% slider) to literally see how the orange seams peel the 3D dinosaur flat!</div>
-    <div class="guide-item"><b>Hold Space / Shift While Drawing a Seam:</b> While using <b>Draw Seam Cut</b>, hold <b>Space</b> or <b>Shift</b> (or tap <b>Rotate (Space)</b> on iPad) to spin the dinosaur around to its back. Let go to keep drawing the exact same seam!</div>
-    <div class="guide-item"><b>Control Loop Direction (Tab):</b> With <b>Cut Limb Ring</b>, hover close to an edge running the direction you want — or tap <b>Tab</b> / <b>Flip Loop</b> to switch between ring &amp; lengthwise loops!</div>
+    <div class="guide-item"><b>Hold Space While Drawing a Seam:</b> While using <b>Draw Seam Cut</b>, hold <b>Space</b> (or <b>Shift</b>, or tap <b>Rotate (Space)</b> on iPad) to spin the dinosaur around to its back. Let go to keep drawing the exact same seam!</div>
+    <div class="guide-item"><b>Steer Loop 360° (Shift + Move / Tab):</b> With <b>Cut Limb Ring</b>, hold <b>Shift</b> and move your mouse to aim the loop direction in 360° around your spot, or press <b>Tab</b> to step 45°. Loops automatically join cleanly all the way around!</div>
     <div class="guide-item"><b>Grab &amp; Move a Seam:</b> Pick <b>Move Seam</b>, hover any orange seam until it lights up cyan, and drag across the surface to slide that seam loop onto parallel edges — the 2D unwrap updates live!</div>
+    <div class="guide-item"><b>3D Origin Diagrams:</b> Toggle <b>3D Origin Diagrams</b> (in the right panel or PNG export dialog) to automatically re-arrange the 2D pieces and place a mini 3D model diagram next to each flat piece showing exactly where it came from!</div>
+    <div class="guide-item"><b>Smart Shape Fit (Tubes &amp; Flat):</b> Automatically recognizes cylindrical limbs/tails/necks and flat panels, unrolling them into neat, upright rectangular strips that are much easier to paint in Procreate!</div>
     <button id="btnCloseGuide" class="primary">Got It</button>
   </div>
 </div>
@@ -369,7 +374,7 @@
     { id: 'orbit',  name: 'Inspect / Orbit', desc: 'Rotate only (never cuts)',     help: 'Safe view mode: drag to rotate, scroll/pinch to zoom, hover to sync 3D <-> 2D spots.' },
     { id: 'moveSeam',name:'Move Seam',       desc: 'Click, slash, or circle seam', help: 'Tap near an orange seam (36px grab!), or slash/circle around a seam to select it, then drag to slide it!' },
     { id: 'pencil', name: 'Draw Seam Cut',   desc: 'Hold Space/Shift to rotate',   help: 'Draw a magenta seam cut. Toggle Snap ON/OFF for quad-aligned or freehand cuts. Hold Space/Shift to rotate!' },
-    { id: 'loop',   name: 'Cut Limb Ring',   desc: 'Press Tab to flip direction',  help: 'Hover any edge to preview a yellow loop. Move near the edge direction you want, or press Tab to flip ring/lengthwise!' },
+    { id: 'loop',   name: 'Cut Limb Ring',   desc: 'Shift+Move aim • Tab 45°',     help: 'Hover to aim a closed yellow loop. Hold Shift + move cursor to steer 360°, or press Tab to step 45°!' },
     { id: 'relax',  name: 'Smooth Brush',    desc: 'Paint away red stretch',       help: 'Brush over Red/Yellow triangles on the 3D model or 2D sheet to relax stretch cleanly with 0 foldovers.' },
     { id: 'erase',  name: 'Erase Seam',      desc: 'Slash or circle seams to cut', help: 'Slash straight through or draw a lasso circle around orange seams to remove them in one swipe!' }
   ];
@@ -624,6 +629,176 @@
       for (const q of curQuads) if (cq.has(q)) return true; // Perpendicular edges share a quad!
       return false;
     }) || currentEdge;
+  }
+
+  /// Rotates vector `v` around unit `axis` by `angle` radians (Rodrigues' formula)
+  function rotateVecAroundAxis(v, axis, angle) {
+    if (Math.abs(angle) < 1e-6) return v;
+    const c = Math.cos(angle), s = Math.sin(angle), kdv = dot3(axis, v);
+    return add3(add3(scale3(v, c), scale3(cross3(axis, v), s)), scale3(axis, kdv * (1 - c)));
+  }
+
+  /// Finds shortest simple edge path from `startV` to `goalV` avoiding `blockedVerts` (except `goalV`)
+  function shortestSimpleClosure(mesh, topo, startV, goalV, blockedVerts, snapQuad = true, maxVisited = 2000) {
+    if (startV === goalV) return [];
+    const dist = new Map([[startV, 0]]), prev = new Map(), vis = new Set(), front = [[startV, 0]];
+    while (front.length && vis.size < maxVisited) {
+      let bi = 0; for (let i = 1; i < front.length; i++) if (front[i][1] < front[bi][1]) bi = i;
+      const [cur, cost] = front.splice(bi, 1)[0];
+      if (cur === goalV) break;
+      if (vis.has(cur)) continue;
+      vis.add(cur);
+      const p0 = mesh.positions[cur];
+      for (const ek of (topo.v2e[cur] || [])) {
+        const [a, b] = parseEdge(ek), nb = a === cur ? b : a;
+        if (vis.has(nb)) continue;
+        if (nb !== goalV && blockedVerts && blockedVerts.has(nb)) continue;
+        const quadMult = snapQuad ? (topo.e2q.has(ek) ? 0.72 : 1.32) : 1.0;
+        const w = Math.max(1e-5, len3(sub3(mesh.positions[nb], p0))) * quadMult;
+        const nc = cost + w;
+        if (nc < (dist.get(nb) ?? Infinity)) {
+          dist.set(nb, nc); prev.set(nb, [cur, ek]); front.push([nb, nc]);
+        }
+      }
+    }
+    if (!prev.has(goalV)) return null;
+    const path = []; let c = goalV;
+    while (prev.has(c)) { const [p, ek] = prev.get(c); path.push(ek); c = p; if (c === startV) break; }
+    return path.reverse();
+  }
+
+  /// Traces a closed 360-steerable directional loop around the surface at `anchorVertex` along cutting plane (`anchorNormal` x `aimDir`)
+  function traceClosedDirectionalLoop(mesh, topo, anchorVertex, anchorNormal, aimDir, snapQuad = true) {
+    const p0 = mesh.positions[anchorVertex];
+    if (!p0) return { edges: [], closed: false };
+    let n0 = norm3(anchorNormal || mesh.normals[anchorVertex] || [0, 1, 0]);
+    if (len3(n0) < 1e-5) n0 = [0, 1, 0];
+
+    let aim = aimDir ? sub3(aimDir, scale3(n0, dot3(aimDir, n0))) : [0, 0, 0];
+    if (len3(aim) < 1e-5) {
+      const ref = Math.abs(n0[1]) < 0.9 ? [0, 1, 0] : [1, 0, 0];
+      aim = norm3(cross3(n0, ref));
+    } else {
+      aim = norm3(aim);
+    }
+
+    let planeN = cross3(n0, aim);
+    if (len3(planeN) < 1e-5) {
+      const ref = Math.abs(n0[0]) < 0.9 ? [1, 0, 0] : [0, 0, 1];
+      planeN = cross3(n0, ref);
+    }
+    planeN = norm3(planeN);
+
+    // Estimate local edge scale so plane error weight is mesh-size independent
+    const inc0 = topo.v2e[anchorVertex] || [];
+    let avgEdgeLen = 0;
+    for (const ek of inc0) { const [a, b] = parseEdge(ek); avgEdgeLen += len3(sub3(mesh.positions[a], mesh.positions[b])); }
+    avgEdgeLen = Math.max(1e-4, avgEdgeLen / Math.max(1, inc0.length));
+
+    const visitedVerts = new Set([anchorVertex]);
+    const pathVerts = [anchorVertex];
+    const edges = [];
+    let cur = anchorVertex, prevDir = aim, hasMovedAway = false;
+    const maxSteps = 420;
+
+    for (let step = 0; step < maxSteps; step++) {
+      const inc = topo.v2e[cur] || [];
+      if (edges.length >= 5) {
+        for (const ek of inc) {
+          const [a, b] = parseEdge(ek), nb = a === cur ? b : a;
+          if (nb === anchorVertex) {
+            const closeDir = norm3(sub3(p0, mesh.positions[cur]));
+            if (dot3(closeDir, prevDir) > -0.65) {
+              edges.push(ek);
+              return { edges, closed: true };
+            }
+          }
+        }
+      }
+
+      const dAnchor = len3(sub3(p0, mesh.positions[cur]));
+      if (dAnchor > avgEdgeLen * 2.3) hasMovedAway = true;
+
+      const nv = mesh.normals[cur] || n0;
+      let fwd = cross3(planeN, nv);
+      if (len3(fwd) < 1e-4 || dot3(fwd, prevDir) < -0.5) fwd = prevDir;
+      else fwd = norm3(fwd);
+      const idealRaw = add3(scale3(fwd, 0.72), scale3(prevDir, 0.28));
+      const idealDir = len3(idealRaw) > 1e-5 ? norm3(idealRaw) : prevDir;
+
+      if (hasMovedAway && edges.length >= 6 && dAnchor <= avgEdgeLen * 2.5 && dot3(norm3(sub3(p0, mesh.positions[cur])), idealDir) > -0.1) {
+        const quickBridge = shortestSimpleClosure(mesh, topo, cur, anchorVertex, visitedVerts, snapQuad, 400);
+        if (quickBridge && quickBridge.length > 0 && quickBridge.length <= 4) {
+          return { edges: [...edges, ...quickBridge], closed: true };
+        }
+      }
+
+      let bestNb = -1, bestEk = null, bestDir = prevDir, bestScore = Infinity;
+      for (const ek of inc) {
+        const [a, b] = parseEdge(ek), nb = a === cur ? b : a;
+        if (visitedVerts.has(nb)) continue;
+        const vec = sub3(mesh.positions[nb], mesh.positions[cur]), L = len3(vec);
+        if (L < 1e-7) continue;
+        const dir = scale3(vec, 1 / L);
+        const align = dot3(dir, idealDir);
+        if (align < -0.25) continue;
+        const planeErr = Math.abs(dot3(sub3(mesh.positions[nb], p0), planeN)) / avgEdgeLen;
+        const quadBonus = (snapQuad && topo.e2q.has(ek)) ? -0.35 : 0.0;
+        const score = planeErr * 2.2 - align * 1.45 + quadBonus;
+        if (score < bestScore) {
+          bestScore = score; bestNb = nb; bestEk = ek; bestDir = dir;
+        }
+      }
+
+      if (bestNb < 0) break;
+      edges.push(bestEk);
+      visitedVerts.add(bestNb);
+      pathVerts.push(bestNb);
+      prevDir = bestDir;
+      cur = bestNb;
+    }
+
+    // Bridge open tail cleanly back to anchorVertex without touching interior loop vertices
+    const bridge = shortestSimpleClosure(mesh, topo, cur, anchorVertex, visitedVerts, snapQuad, 2500);
+    if (bridge && bridge.length > 0 && edges.length + bridge.length >= 6) {
+      return { edges: [...edges, ...bridge], closed: true };
+    }
+
+    // Topological spiral fallback: close cleanly onto the earliest safe vertex along the walked chain
+    for (let k = 0; k <= pathVerts.length - 6; k++) {
+      const targetV = pathVerts[k];
+      const subBlocked = new Set(pathVerts.slice(k + 1));
+      const subBridge = shortestSimpleClosure(mesh, topo, cur, targetV, subBlocked, snapQuad, 2500);
+      if (subBridge && subBridge.length > 0) {
+        const cycle = edges.slice(k).concat(subBridge);
+        if (cycle.length >= 6) return { edges: cycle, closed: true };
+      }
+    }
+
+    return { edges, closed: false };
+  }
+
+  /// Computes surface tangent aim direction from hit edge + Tab angle offset (or Shift+cursor world drag vector)
+  function computeLoopAimDir(mesh, anchorVertex, anchorNormal, edgeKeyRef, angleOffset, shiftWorldVec = null) {
+    let n0 = norm3(anchorNormal || mesh.normals[anchorVertex] || [0, 1, 0]);
+    if (len3(n0) < 1e-5) n0 = [0, 1, 0];
+    let base = [0, 0, 0];
+    if (shiftWorldVec && len3(shiftWorldVec) > 1e-5) {
+      base = sub3(shiftWorldVec, scale3(n0, dot3(shiftWorldVec, n0)));
+    } else if (edgeKeyRef) {
+      const [u, v] = parseEdge(edgeKeyRef);
+      const ev = sub3(mesh.positions[v], mesh.positions[u]);
+      base = sub3(ev, scale3(n0, dot3(ev, n0)));
+    }
+    if (len3(base) < 1e-5) {
+      const ref = Math.abs(n0[1]) < 0.9 ? [0, 1, 0] : [1, 0, 0];
+      base = cross3(n0, ref);
+    }
+    base = norm3(base);
+    if (!shiftWorldVec && Math.abs(angleOffset) > 1e-6) {
+      base = norm3(rotateVecAroundAxis(base, n0, angleOffset));
+    }
+    return base;
   }
 
   /// Traces a connected chain of existing seam edges starting from `seedEdge`
@@ -1008,16 +1183,362 @@
     return uvs;
   }
 
-  function solveIslandZeroFoldover(mesh, island, relaxPercent = 70, fast = false) {
+  // ===== Intelligent Primitive Shape Classifier & Tube/Plane Unroller =====
+  function computePCA3(points) {
+    const n = points.length;
+    if (!n) return { center: [0,0,0], axes: [[1,0,0],[0,1,0],[0,0,1]], evals: [1,1,1], extents: [1,1,1], tMin: -0.5, tMax: 0.5 };
+    let cx=0, cy=0, cz=0;
+    for (const p of points) { cx+=p[0]; cy+=p[1]; cz+=p[2]; }
+    cx/=n; cy/=n; cz/=n;
+    const center = [cx, cy, cz];
+    const C = [[0,0,0],[0,0,0],[0,0,0]];
+    for (const p of points) {
+      const dx=p[0]-cx, dy=p[1]-cy, dz=p[2]-cz;
+      C[0][0]+=dx*dx; C[0][1]+=dx*dy; C[0][2]+=dx*dz;
+      C[1][1]+=dy*dy; C[1][2]+=dy*dz; C[2][2]+=dz*dz;
+    }
+    for (let i=0;i<3;i++) for (let j=i;j<3;j++) { C[i][j]/=n; C[j][i]=C[i][j]; }
+    const V = [[1,0,0],[0,1,0],[0,0,1]];
+    for (let sw=0; sw<18; sw++) {
+      let best=0, bp=0, bq=1;
+      for (let p=0;p<3;p++) for (let q=p+1;q<3;q++) if (Math.abs(C[p][q]) > best) { best=Math.abs(C[p][q]); bp=p; bq=q; }
+      if (best < 1e-12) break;
+      const app=C[bp][bp], aqq=C[bq][bq], apq=C[bp][bq];
+      const tau=(aqq-app)/(2*apq), t = tau>=0 ? 1/(tau+Math.sqrt(1+tau*tau)) : -1/(-tau+Math.sqrt(1+tau*tau));
+      const c=1/Math.sqrt(1+t*t), s=t*c;
+      C[bp][bp]=app-t*apq; C[bq][bq]=aqq+t*apq; C[bp][bq]=C[bq][bp]=0;
+      for (let r=0;r<3;r++) if (r!==bp && r!==bq) {
+        const crp=C[r][bp], crq=C[r][bq];
+        C[r][bp]=C[bp][r]=c*crp - s*crq;
+        C[r][bq]=C[bq][r]=s*crp + c*crq;
+      }
+      for (let r=0;r<3;r++) {
+        const vrp=V[r][bp], vrq=V[r][bq];
+        V[r][bp]=c*vrp - s*vrq; V[r][bq]=s*vrp + c*vrq;
+      }
+    }
+    const order = [0,1,2].sort((a,b) => C[b][b] - C[a][a]);
+    let e0 = norm3([V[0][order[0]], V[1][order[0]], V[2][order[0]]]);
+    let e1 = norm3([V[0][order[1]], V[1][order[1]], V[2][order[1]]]);
+    if (dot3(e0, [0,1,0]) < -0.15 || (Math.abs(e0[1]) <= 0.15 && dot3(e0, [0,0,1]) < 0)) e0 = scale3(e0, -1);
+    e1 = norm3(sub3(e1, scale3(e0, dot3(e1, e0))));
+    const e2 = norm3(cross3(e0, e1));
+    const axes = [e0, e1, e2], extents = [0,0,0];
+    let tMin = Infinity, tMax = -Infinity;
+    for (let k=0;k<3;k++) {
+      let lo=Infinity, hi=-Infinity;
+      for (const p of points) { const d=dot3(sub3(p, center), axes[k]); lo=Math.min(lo,d); hi=Math.max(hi,d); }
+      extents[k] = Math.max(1e-5, hi - lo);
+      if (k===0) { tMin=lo; tMax=hi; }
+    }
+    return { center, axes, evals: order.map((k)=>Math.max(0,C[k][k])), extents, tMin, tMax };
+  }
+
+  function classifyIslandShape(mesh, island) {
+    const gCounts = new Map(), uniqGlobals = [];
+    for (const gv of island.l2g) {
+      const c = (gCounts.get(gv) || 0) + 1;
+      gCounts.set(gv, c);
+      if (c === 1) uniqGlobals.push(gv);
+    }
+    const dupGlobals = new Set();
+    for (const [gv, c] of gCounts.entries()) if (c >= 2) dupGlobals.add(gv);
+
+    const pts = uniqGlobals.map((gv) => mesh.positions[gv]);
+    const pca = computePCA3(pts);
+    const [e0, e1, e2] = pca.axes;
+    const [len0, len1, len2] = pca.extents;
+
+    let normSum = 0, areaSum = 0;
+    for (const tri of island.localTris) {
+      const p0=mesh.positions[island.l2g[tri[0]]], p1=mesh.positions[island.l2g[tri[1]]], p2=mesh.positions[island.l2g[tri[2]]];
+      const cr=cross3(sub3(p1,p0), sub3(p2,p0)), a=0.5*len3(cr);
+      if (a > 1e-10) { normSum += a * Math.abs(dot3(scale3(cr, 0.5/a), e2)); areaSum += a; }
+    }
+    const normalAlign = areaSum > 1e-10 ? normSum / areaSum : 0;
+
+    const K = 8, span = Math.max(1e-5, pca.tMax - pca.tMin);
+    const binSum = Array.from({ length: K }, () => [0,0,0]), binCnt = new Int32Array(K);
+    for (const gv of uniqGlobals) {
+      const p = mesh.positions[gv], t = dot3(sub3(p, pca.center), e0);
+      const b = Math.min(K-1, Math.max(0, Math.floor(((t - pca.tMin)/span) * K)));
+      binSum[b] = add3(binSum[b], p); binCnt[b]++;
+    }
+    const spinePts = Array.from({ length: K }, (_, b) => binCnt[b] ? scale3(binSum[b], 1/binCnt[b]) : null);
+    for (let b=0; b<K; b++) if (!spinePts[b]) {
+      let prev=b-1, next=b+1;
+      while (prev>=0 && !spinePts[prev]) prev--;
+      while (next<K && !spinePts[next]) next++;
+      if (prev>=0 && next<K) spinePts[b] = scale3(add3(spinePts[prev], spinePts[next]), 0.5);
+      else if (prev>=0) spinePts[b] = [...spinePts[prev]];
+      else if (next<K) spinePts[b] = [...spinePts[next]];
+      else spinePts[b] = [...pca.center];
+    }
+
+    const rSums = new Float64Array(K), rCnts = new Int32Array(K), angBuckets = new Uint8Array(16);
+    let rTot = 0, rN = 0, radDotSum = 0, radDotN = 0;
+    for (const gv of uniqGlobals) {
+      const p = mesh.positions[gv], t = dot3(sub3(p, pca.center), e0);
+      const fb = Math.max(0, Math.min(K-1.0001, ((t - pca.tMin)/span) * (K-1)));
+      const b0 = Math.floor(fb), f = fb - b0, cPt = add3(scale3(spinePts[b0], 1-f), scale3(spinePts[Math.min(K-1,b0+1)], f));
+      const d = sub3(p, cPt), rad = sub3(d, scale3(e0, dot3(d, e0))), r = len3(rad);
+      const b = Math.min(K-1, Math.max(0, Math.floor(((t - pca.tMin)/span) * K)));
+      rSums[b] += r; rCnts[b]++; rTot += r; rN++;
+      if (r > 1e-5) {
+        const ang = Math.atan2(dot3(rad, e2), dot3(rad, e1));
+        const ab = Math.floor(((ang + Math.PI) / (Math.PI * 2)) * 16) % 16;
+        angBuckets[(ab + 16) % 16] = 1;
+        radDotSum += Math.abs(dot3(mesh.normals[gv] || [0,1,0], scale3(rad, 1/r)));
+        radDotN++;
+      }
+    }
+    const meanR = rN > 0 ? Math.max(1e-5, rTot / rN) : 0.1;
+    const sliceR = Array.from({ length: K }, (_, b) => rCnts[b] ? Math.max(1e-5, rSums[b]/rCnts[b]) : meanR);
+    const radialScore = radDotN > 0 ? radDotSum / radDotN : 0;
+    const angleSpan = (angBuckets.reduce((s,v)=>s+v, 0) / 16) * Math.PI * 2;
+    const flatness = len2 / Math.max(1e-5, Math.max(len0, len1));
+    const elongation = len0 / Math.max(1e-5, Math.sqrt(Math.max(1e-8, len1 * len2)));
+
+    let type = 'Organic', confidence = 1.0;
+    if (flatness < 0.24 && normalAlign > 0.78) { type = 'Plane'; confidence = Math.min(1, normalAlign); }
+    else if (elongation >= 1.08 && radialScore >= 0.56 && angleSpan >= Math.PI * 1.25) { type = 'Tube'; confidence = Math.min(1, radialScore); }
+    else if (angleSpan < Math.PI * 1.25 && normalAlign >= 0.48) { type = 'Shell'; confidence = Math.min(1, normalAlign); }
+
+    return { type, confidence, pca, spinePts, sliceR, meanR, tMin: pca.tMin, tMax: pca.tMax, dupGlobals, radialScore, elongation };
+  }
+
+  function alignIslandUpright(mesh, island, uvs, preferred3D = [0, 1, 0]) {
+    let gx = 0, gy = 0, sx = 0, sy = 0;
+    for (const tri of island.localTris) {
+      const [i0, i1, i2] = tri;
+      const u0=uvs[i0], u1=uvs[i1], u2=uvs[i2];
+      const du1=u1[0]-u0[0], dv1=u1[1]-u0[1], du2=u2[0]-u0[0], dv2=u2[1]-u0[1];
+      const area2 = du1*dv2 - du2*dv1;
+      if (Math.abs(area2) < 1e-12) continue;
+      const f0=dot3(mesh.positions[island.l2g[i0]], preferred3D), f1=dot3(mesh.positions[island.l2g[i1]], preferred3D), f2=dot3(mesh.positions[island.l2g[i2]], preferred3D);
+      const df1=f1-f0, df2=f2-f0;
+      gx += (df1*dv2 - df2*dv1);
+      gy += (-df1*du2 + df2*du1);
+    }
+    if (Math.hypot(gx, gy) < 1e-8) return;
+    for (const u of uvs) { sx+=u[0]; sy+=u[1]; }
+    sx/=uvs.length; sy/=uvs.length;
+    const rot = Math.PI * 0.5 - Math.atan2(gy, gx), c = Math.cos(rot), s = Math.sin(rot);
+    for (let i = 0; i < uvs.length; i++) {
+      const dx = uvs[i][0]-sx, dy = uvs[i][1]-sy;
+      uvs[i] = [sx + dx*c - dy*s, sy + dx*s + dy*c];
+    }
+  }
+
+  function computeIslandStretchScore(mesh, island, uvs) {
+    if (!uvs) return { flips: Infinity, meanStretch: Infinity };
+    let a3Sum = 0, a2Sum = 0, flips = 0;
+    for (const tri of island.localTris) {
+      const [i0, i1, i2] = tri;
+      const u0=uvs[i0], u1=uvs[i1], u2=uvs[i2];
+      const cr2 = (u1[0]-u0[0])*(u2[1]-u0[1]) - (u1[1]-u0[1])*(u2[0]-u0[0]);
+      if (cr2 <= 1e-11) flips++;
+      const p0=mesh.positions[island.l2g[i0]], p1=mesh.positions[island.l2g[i1]], p2=mesh.positions[island.l2g[i2]];
+      a3Sum += 0.5*len3(cross3(sub3(p1,p0), sub3(p2,p0)));
+      a2Sum += 0.5*Math.abs(cr2);
+    }
+    if (flips > 0 || a3Sum < 1e-10 || a2Sum < 1e-10) return { flips, meanStretch: Infinity };
+    const glScale = Math.sqrt(a2Sum / a3Sum);
+    let errSum = 0;
+    for (const tri of island.localTris) {
+      const [i0, i1, i2] = tri;
+      const p0=mesh.positions[island.l2g[i0]], p1=mesh.positions[island.l2g[i1]], p2=mesh.positions[island.l2g[i2]];
+      const e1=sub3(p1,p0), e2=sub3(p2,p0), l1=len3(e1), area3=0.5*len3(cross3(e1,e2));
+      if (l1<1e-8 || area3<1e-10) continue;
+      const xA=scale3(e1,1/l1), yA=cross3(norm3(cross3(e1,e2)),xA);
+      const q0=[0,0], q1=[l1,0], q2=[dot3(e2,xA), dot3(e2,yA)], d2=(q1[0]-q0[0])*(q2[1]-q0[1])-(q2[0]-q0[0])*(q1[1]-q0[1]);
+      if (Math.abs(d2)<1e-12) continue;
+      const u0=uvs[i0], u1=uvs[i1], u2=uvs[i2];
+      const dx1=q1[0]-q0[0], dy1=q1[1]-q0[1], dx2=q2[0]-q0[0], dy2=q2[1]-q0[1];
+      const du1=(u1[0]-u0[0])/glScale, dv1=(u1[1]-u0[1])/glScale, du2=(u2[0]-u0[0])/glScale, dv2=(u2[1]-u0[1])/glScale;
+      const j00=(du1*dy2-du2*dy1)/d2, j01=(-du1*dx2+du2*dx1)/d2, j10=(dv1*dy2-dv2*dy1)/d2, j11=(-dv1*dx2+dv2*dx1)/d2;
+      const S=j00*j00+j01*j01+j10*j10+j11*j11, det=Math.abs(j00*j11-j01*j10);
+      const s1=Math.sqrt(Math.max(1e-8, 0.5*(S+Math.sqrt(Math.max(0,S*S-4*det*det))))), s2=det/Math.max(1e-6,s1);
+      errSum += area3 * (Math.abs(s1-1) + Math.abs(1/Math.max(0.05,s2)-1)) * 0.5;
+    }
+    return { flips: 0, meanStretch: errSum / a3Sum };
+  }
+
+  function tryPlaneOrShellUnwrap(mesh, island, fit, relaxPercent, fast) {
+    const [e0, e1, e2] = fit.pca.axes, center = fit.pca.center;
+    const uvs = island.l2g.map((gv) => {
+      const d = sub3(mesh.positions[gv], center);
+      return [dot3(d, e0), dot3(d, e1)];
+    });
+    let posA = 0, negA = 0;
+    for (const [a,b,c] of island.localTris) {
+      const ar = (uvs[b][0]-uvs[a][0])*(uvs[c][1]-uvs[a][1]) - (uvs[b][1]-uvs[a][1])*(uvs[c][0]-uvs[a][0]);
+      if (ar >= 0) posA++; else negA++;
+    }
+    if (negA > posA) for (let i = 0; i < uvs.length; i++) uvs[i][0] = -uvs[i][0];
+    if (countIslandFlips(island.localTris, uvs) > 0) return null;
+    runSafeGlobalARAP(mesh, island, uvs, Math.min(relaxPercent, 55), fast);
+    if (countIslandFlips(island.localTris, uvs) > 0) return null;
+    alignIslandUpright(mesh, island, uvs, Math.abs(e2[1]) < 0.8 ? [0, 1, 0] : e1);
+    return uvs;
+  }
+
+  function tryCylindricalTubeUnwrap(mesh, island, fit, relaxPercent, fast) {
+    if (!fit.dupGlobals || fit.dupGlobals.size < 2) return null;
+    const vc = island.l2g.length, K = fit.spinePts.length;
+    if (vc < 4 || K < 2) return null;
+
+    const T = [], U = [], V = [], arcS = new Float64Array(K);
+    for (let k = 0; k < K; k++) {
+      const prev = fit.spinePts[Math.max(0, k-1)], next = fit.spinePts[Math.min(K-1, k+1)];
+      let tk = sub3(next, prev);
+      tk = len3(tk) > 1e-6 ? norm3(tk) : fit.pca.axes[0];
+      T.push(tk);
+      if (k > 0) arcS[k] = arcS[k-1] + len3(sub3(fit.spinePts[k], fit.spinePts[k-1]));
+      let uk = k === 0 ? sub3(fit.pca.axes[1], scale3(tk, dot3(fit.pca.axes[1], tk)))
+                       : sub3(U[k-1], scale3(tk, dot3(U[k-1], tk)));
+      if (len3(uk) < 1e-5) {
+        const ref = Math.abs(tk[1]) < 0.9 ? [0,1,0] : [1,0,0];
+        uk = cross3(tk, ref);
+      }
+      uk = norm3(uk);
+      U.push(uk);
+      V.push(norm3(cross3(tk, uk)));
+    }
+
+    const span = Math.max(1e-5, fit.tMax - fit.tMin);
+    const sampleSpine = (tVal) => {
+      const fIdx = Math.max(0, Math.min(K-1, ((tVal - fit.tMin) / span) * (K-1)));
+      const k0 = Math.min(K-2, Math.floor(fIdx)), f = fIdx - k0, k1 = k0 + 1;
+      const cPt = add3(scale3(fit.spinePts[k0], 1-f), scale3(fit.spinePts[k1], f));
+      let t = add3(scale3(T[k0], 1-f), scale3(T[k1], f)); t = len3(t)>1e-5 ? norm3(t) : T[k0];
+      let u = add3(scale3(U[k0], 1-f), scale3(U[k1], f)); u = sub3(u, scale3(t, dot3(u,t))); u = len3(u)>1e-5 ? norm3(u) : U[k0];
+      const v = norm3(cross3(t, u));
+      return { cPt, T: t, U: u, V: v, s: arcS[k0]*(1-f) + arcS[k1]*f, r: fit.sliceR[k0]*(1-f) + fit.sliceR[k1]*f };
+    };
+
+    const rawTheta = new Float64Array(vc), sCoord = new Float64Array(vc), rVert = new Float64Array(vc), rLocal = new Float64Array(vc);
+    for (let li = 0; li < vc; li++) {
+      const p = mesh.positions[island.l2g[li]], tVal = dot3(sub3(p, fit.pca.center), fit.pca.axes[0]);
+      const sp = sampleSpine(tVal), diff = sub3(p, sp.cPt), ds = dot3(diff, sp.T);
+      const rad = sub3(diff, scale3(sp.T, ds));
+      sCoord[li] = sp.s + ds;
+      rVert[li] = len3(rad);
+      rLocal[li] = sp.r;
+      rawTheta[li] = Math.atan2(dot3(rad, sp.V), dot3(rad, sp.U));
+    }
+
+    const localAdj = Array.from({ length: vc }, () => new Set());
+    for (const [a,b,c] of island.localTris) {
+      localAdj[a].add(b); localAdj[a].add(c);
+      localAdj[b].add(a); localAdj[b].add(c);
+      localAdj[c].add(a); localAdj[c].add(b);
+    }
+
+    // Distance from zipper seam vertices so seed starts cleanly opposite the seam
+    const seamDist = new Int32Array(vc).fill(9999), sq = [];
+    for (let li = 0; li < vc; li++) if (fit.dupGlobals.has(island.l2g[li])) { seamDist[li] = 0; sq.push(li); }
+    for (let h = 0; h < sq.length; h++) for (const nb of localAdj[sq[h]]) if (seamDist[nb] > seamDist[sq[h]] + 1) { seamDist[nb] = seamDist[sq[h]] + 1; sq.push(nb); }
+
+    const polarThresh = fit.meanR * 0.16;
+    const isPolar = (li) => rVert[li] < polarThresh;
+    let seed = -1, bestSD = -1;
+    for (let li = 0; li < vc; li++) if (!isPolar(li) && seamDist[li] > bestSD) { bestSD = seamDist[li]; seed = li; }
+    if (seed < 0) return null;
+
+    const unwrappedTheta = new Float64Array(vc), visited = new Uint8Array(vc);
+    const bfsStart = (sIdx) => {
+      visited[sIdx] = 1; unwrappedTheta[sIdx] = rawTheta[sIdx];
+      const q = [sIdx];
+      for (let h = 0; h < q.length; h++) {
+        const cur = q[h];
+        for (const nb of localAdj[cur]) {
+          if (visited[nb] || isPolar(nb)) continue;
+          let dT = rawTheta[nb] - rawTheta[cur];
+          while (dT > Math.PI) dT -= Math.PI * 2;
+          while (dT < -Math.PI) dT += Math.PI * 2;
+          unwrappedTheta[nb] = unwrappedTheta[cur] + dT;
+          visited[nb] = 1; q.push(nb);
+        }
+      }
+    };
+    bfsStart(seed);
+    for (let li = 0; li < vc; li++) if (!visited[li] && !isPolar(li)) bfsStart(li);
+
+    const uvs = Array.from({ length: vc }, (_, li) => {
+      const rb = 0.55 * fit.meanR + 0.45 * Math.max(fit.meanR * 0.2, rLocal[li]);
+      return [unwrappedTheta[li] * rb, sCoord[li]];
+    });
+
+    // Place polar tip vertices (foot/hand tip caps) strictly outside their ring fan to guarantee 0 flips
+    for (let li = 0; li < vc; li++) {
+      if (!isPolar(li)) continue;
+      let minU=Infinity, maxU=-Infinity, minS=Infinity, maxS=-Infinity, sumS=0, cnt=0;
+      for (const nb of localAdj[li]) if (visited[nb]) {
+        minU=Math.min(minU, uvs[nb][0]); maxU=Math.max(maxU, uvs[nb][0]);
+        minS=Math.min(minS, uvs[nb][1]); maxS=Math.max(maxS, uvs[nb][1]);
+        sumS += uvs[nb][1]; cnt++;
+      }
+      if (cnt > 0) {
+        const avgS = sumS / cnt, padS = Math.max(fit.meanR * 0.18, Math.abs(sCoord[li] - avgS));
+        const vTip = (sCoord[li] >= avgS) ? (maxS + padS) : (minS - padS);
+        uvs[li] = [0.5 * (minU + maxU), vTip];
+      }
+    }
+
+    let posA = 0, negA = 0;
+    for (const [a,b,c] of island.localTris) {
+      const ar = (uvs[b][0]-uvs[a][0])*(uvs[c][1]-uvs[a][1]) - (uvs[b][1]-uvs[a][1])*(uvs[c][0]-uvs[a][0]);
+      if (ar >= 0) posA++; else negA++;
+    }
+    if (negA > posA) for (let i = 0; i < vc; i++) uvs[i][0] = -uvs[i][0];
+
+    let flips = countIslandFlips(island.localTris, uvs);
+    if (flips > 0 && flips <= Math.max(4, Math.floor(island.localTris.length * 0.08))) {
+      const bVerts = new Set();
+      getBoundaryLoops(island.localTris).forEach((l) => l.forEach((v) => bVerts.add(v)));
+      for (let pass = 0; pass < 12 && flips > 0; pass++) {
+        const badVerts = new Set();
+        for (const [a,b,c] of island.localTris) if ((uvs[b][0]-uvs[a][0])*(uvs[c][1]-uvs[a][1])-(uvs[b][1]-uvs[a][1])*(uvs[c][0]-uvs[a][0]) <= 1e-11) { badVerts.add(a); badVerts.add(b); badVerts.add(c); }
+        for (const v of badVerts) {
+          if (bVerts.has(v)) continue;
+          let sx=0, sy=0, cnt=0;
+          for (const nb of localAdj[v]) { sx+=uvs[nb][0]; sy+=uvs[nb][1]; cnt++; }
+          if (cnt > 0) uvs[v] = [uvs[v][0]*0.35 + (sx/cnt)*0.65, uvs[v][1]*0.35 + (sy/cnt)*0.65];
+        }
+        flips = countIslandFlips(island.localTris, uvs);
+      }
+    }
+    if (flips > 0) return null;
+
+    runSafeGlobalARAP(mesh, island, uvs, Math.min(relaxPercent, 45), fast);
+    if (countIslandFlips(island.localTris, uvs) > 0) return null;
+    alignIslandUpright(mesh, island, uvs, fit.pca.axes[0]);
+    return uvs;
+  }
+
+  function solveIslandZeroFoldover(mesh, island, relaxPercent = 70, fast = false, useSmartShapes = true) {
     const loops = getBoundaryLoops(island.localTris);
     if (loops.length > 1 && island.localTris.length > 2) {
-      const localTopoEdges = new Map();
-      for (const [a, b, c] of island.localTris) for (const [u, v] of [[a,b],[b,c],[c,a]]) { if (!localTopoEdges.has(u)) localTopoEdges.set(u, new Set()); localTopoEdges.get(u).add(v); }
-      const targetSet = new Set(loops[1]), prev = new Map(), vis = new Set(loops[0]), q = [...loops[0]];
+      // Weighted Dijkstra across open pipes (e.g. neck/torso cut at both ends) preferring straight underside meridian!
+      const adj = new Map();
+      for (const [a, b, c] of island.localTris) for (const [u, v] of [[a,b],[b,c],[c,a]]) { if (!adj.has(u)) adj.set(u, new Set()); adj.get(u).add(v); }
+      const targetSet = new Set(loops[1]), dist = new Map(), prev = new Map(), vis = new Set(), front = [];
+      for (const lv of loops[0]) { dist.set(lv, 0); front.push([lv, 0]); }
       let hit = null;
-      for (let h = 0; h < q.length && !hit; h++) for (const nb of (localTopoEdges.get(q[h]) || [])) {
-        if (vis.has(nb)) continue; vis.add(nb); prev.set(nb, q[h]);
-        if (targetSet.has(nb)) { hit = nb; break; } q.push(nb);
+      while (front.length) {
+        let bi = 0; for (let i = 1; i < front.length; i++) if (front[i][1] < front[bi][1]) bi = i;
+        const [cur, cost] = front.splice(bi, 1)[0];
+        if (targetSet.has(cur)) { hit = cur; break; }
+        if (vis.has(cur)) continue; vis.add(cur);
+        const p0 = mesh.positions[island.l2g[cur]];
+        for (const nb of (adj.get(cur) || [])) {
+          if (vis.has(nb)) continue;
+          const nNb = mesh.normals[island.l2g[nb]] || [0,1,0];
+          const hiddenMult = 1.0 + 0.55 * Math.max(0, dot3(nNb, [0, 0.35, 1.0]));
+          const nc = cost + Math.max(1e-5, len3(sub3(mesh.positions[island.l2g[nb]], p0))) * hiddenMult;
+          if (nc < (dist.get(nb) ?? Infinity)) { dist.set(nb, nc); prev.set(nb, cur); front.push([nb, nc]); }
+        }
       }
       if (hit !== null) {
         const splitSeam = new Set(mesh.seamEdges); let cur = hit;
@@ -1025,9 +1546,9 @@
         const subMesh = { ...mesh, triangles: island.triIndices.map((ti) => mesh.triangles[ti]) };
         const subIslands = extractIslands(subMesh, buildTopology(subMesh), splitSeam);
         if (subIslands.length === 1) {
-          const sIsl = subIslands[0], sUV = solveTutteConvex(subMesh, sIsl, getBoundaryLoops(sIsl.localTris));
-          runSafeGlobalARAP(subMesh, sIsl, sUV, relaxPercent, fast);
-          for (let li = 0; li < sIsl.triIndices.length; li++) {
+          const sIsl = subIslands[0], sUV = solveIslandZeroFoldover(subMesh, sIsl, relaxPercent, fast, useSmartShapes);
+          island._shapeInfo = sIsl._shapeInfo;
+          if (sUV) for (let li = 0; li < sIsl.triIndices.length; li++) {
             const gti = island.triIndices[sIsl.triIndices[li]], lt = sIsl.localTris[li], b = gti*6;
             mesh.cornerUVs[b]=sUV[lt[0]][0]; mesh.cornerUVs[b+1]=sUV[lt[0]][1]; mesh.cornerUVs[b+2]=sUV[lt[1]][0]; mesh.cornerUVs[b+3]=sUV[lt[1]][1]; mesh.cornerUVs[b+4]=sUV[lt[2]][0]; mesh.cornerUVs[b+5]=sUV[lt[2]][1];
           }
@@ -1036,23 +1557,38 @@
       }
     }
 
-    // 1. Try LSCM + Safe Global ARAP if LSCM itself starts foldover-free!
-    const lscmUV = solveIslandLSCMAndARAP(mesh, island, loops, fast);
-    if (countIslandFlips(island.localTris, lscmUV) === 0) {
-      runSafeGlobalARAP(mesh, island, lscmUV, relaxPercent, fast);
-      return lscmUV;
-    }
+    // Baseline zero-foldover organic solver (LSCM -> Tutte Convex fallback + Safe Global ARAP + upright align)
+    let stdUV = solveIslandLSCMAndARAP(mesh, island, loops, fast);
+    if (countIslandFlips(island.localTris, stdUV) > 0) stdUV = solveTutteConvex(mesh, island, loops);
+    runSafeGlobalARAP(mesh, island, stdUV, relaxPercent, fast);
+    alignIslandUpright(mesh, island, stdUV, [0, 1, 0]);
+    island._shapeInfo = { type: 'Organic', confidence: 1.0, usedPrimitive: false };
 
-    // 2. Otherwise start from guaranteed 0-flip Tutte Convex Embedding + Safe Global ARAP (backtracking keeps 0 flips!)
-    const tutteUV = solveTutteConvex(mesh, island, loops);
-    runSafeGlobalARAP(mesh, island, tutteUV, relaxPercent, fast);
-    return tutteUV;
+    if (!useSmartShapes || island.localTris.length < 4) return stdUV;
+
+    const fit = classifyIslandShape(mesh, island);
+    if (fit.type === 'Tube' || fit.type === 'Plane' || fit.type === 'Shell') {
+      const candUV = (fit.type === 'Tube')
+        ? tryCylindricalTubeUnwrap(mesh, island, fit, relaxPercent, fast)
+        : tryPlaneOrShellUnwrap(mesh, island, fit, relaxPercent, fast);
+      if (candUV) {
+        const candM = computeIslandStretchScore(mesh, island, candUV);
+        const stdM = computeIslandStretchScore(mesh, island, stdUV);
+        if (candM.flips === 0 && (candM.meanStretch <= stdM.meanStretch * 1.28 + 0.08 || candM.meanStretch < 0.25)) {
+          island._shapeInfo = { type: fit.type, confidence: fit.confidence, usedPrimitive: true };
+          return candUV;
+        }
+      }
+    }
+    return stdUV;
   }
 
-  function unwrapIslandsInto(mesh, islands, relaxPercent = 70, fast = false) {
+  function unwrapIslandsInto(mesh, islands, relaxPercent = 70, fast = false, useSmartShapes = true) {
+    mesh.islandShapes = new Map();
     for (const isl of islands) {
       for (const ti of isl.triIndices) mesh.islandIDs[ti] = isl.id;
-      const luv = solveIslandZeroFoldover(mesh, isl, relaxPercent, fast);
+      const luv = solveIslandZeroFoldover(mesh, isl, relaxPercent, fast, useSmartShapes);
+      mesh.islandShapes.set(isl.id, isl._shapeInfo || { type: 'Organic', confidence: 1, usedPrimitive: false });
       if (luv) for (let li = 0; li < isl.triIndices.length; li++) {
         const gti = isl.triIndices[li], lt = isl.localTris[li], b = gti*6;
         mesh.cornerUVs[b]=luv[lt[0]][0]; mesh.cornerUVs[b+1]=luv[lt[0]][1]; mesh.cornerUVs[b+2]=luv[lt[1]][0]; mesh.cornerUVs[b+3]=luv[lt[1]][1]; mesh.cornerUVs[b+4]=luv[lt[2]][0]; mesh.cornerUVs[b+5]=luv[lt[2]][1];
@@ -1060,7 +1596,8 @@
     }
   }
 
-  function packIslands(mesh, islands, marginUV = 0.02) {
+  function packIslands(mesh, islands, marginUV = 0.02, reserveDiagrams = false) {
+    mesh.diagramSlots = [];
     if (!islands.length) return;
     const boxes = islands.map((isl) => {
       let loX=Infinity, loY=Infinity, hiX=-Infinity, hiY=-Infinity, a3=0, a2=0;
@@ -1077,17 +1614,231 @@
       return { isl, loX, loY, scale, w: Math.max(1e-4, (hiX-loX)*scale), h: Math.max(1e-4, (hiY-loY)*scale) };
     });
     boxes.sort((a, b) => b.h - a.h);
-    const totalArea = boxes.reduce((s, bx) => s + bx.w*bx.h, 0), targetSpan = Math.max(1e-3, Math.sqrt(totalArea)*1.15), pad = marginUV*targetSpan;
-    let cx=0, cy=0, shelfH=0, maxW=0; const placements = [];
-    for (const bx of boxes) { const bw=bx.w+pad, bh=bx.h+pad; if (cx>0 && cx+bw>targetSpan){ cx=0; cy+=shelfH; shelfH=0; } placements.push([cx,cy]); cx+=bw; shelfH=Math.max(shelfH,bh); maxW=Math.max(maxW,cx); }
+    const baseArea = boxes.reduce((s, bx) => s + bx.w*bx.h, 0), estSpan = Math.max(1e-3, Math.sqrt(baseArea)*1.15);
+
+    if (!reserveDiagrams) {
+      const pad = marginUV*estSpan;
+      let cx=0, cy=0, shelfH=0, maxW=0; const placements = [];
+      for (const bx of boxes) { const bw=bx.w+pad, bh=bx.h+pad; if (cx>0 && cx+bw>estSpan){ cx=0; cy+=shelfH; shelfH=0; } placements.push([cx,cy]); cx+=bw; shelfH=Math.max(shelfH,bh); maxW=Math.max(maxW,cx); }
+      const gScale = (1 - marginUV*2) / Math.max(1e-5, maxW, cy + shelfH);
+      boxes.forEach((bx, idx) => {
+        const [ox, oy] = placements[idx];
+        for (const gti of bx.isl.triIndices) for (let c = 0; c < 3; c++) {
+          const b = gti*6, ux = (mesh.cornerUVs[b+c*2]-bx.loX)*bx.scale, uy = (mesh.cornerUVs[b+c*2+1]-bx.loY)*bx.scale;
+          mesh.cornerUVs[b+c*2] = (ux+ox)*gScale + marginUV; mesh.cornerUVs[b+c*2+1] = (uy+oy)*gScale + marginUV;
+        }
+      });
+      return;
+    }
+
+    const n = boxes.length;
+    const diagRatio = n === 1 ? 0.30 : (n <= 3 ? 0.25 : (n <= 6 ? 0.21 : 0.17));
+    const diagSize = estSpan * diagRatio;
+    const diagGap = Math.max(marginUV * estSpan * 0.65, diagSize * 0.08);
+    for (const bx of boxes) {
+      const rightW = bx.w + diagGap + diagSize, rightH = Math.max(bx.h, diagSize);
+      const botW = Math.max(bx.w, diagSize), botH = bx.h + diagGap + diagSize;
+      if (botW * botH < rightW * rightH) { bx.diagPos = 'bottom'; bx.cellW = botW; bx.cellH = botH; }
+      else { bx.diagPos = 'right'; bx.cellW = rightW; bx.cellH = rightH; }
+    }
+    const combArea = boxes.reduce((s, bx) => s + bx.cellW * bx.cellH, 0);
+    const targetSpan = Math.max(1e-3, Math.sqrt(combArea) * 1.12), pad = marginUV * targetSpan;
+    let cx = 0, cy = 0, shelfH = 0, maxW = 0; const placements = [];
+    for (const bx of boxes) {
+      const bw = bx.cellW + pad, bh = bx.cellH + pad;
+      if (cx > 0 && cx + bw > targetSpan) { cx = 0; cy += shelfH; shelfH = 0; }
+      placements.push([cx, cy]); cx += bw; shelfH = Math.max(shelfH, bh); maxW = Math.max(maxW, cx);
+    }
     const gScale = (1 - marginUV*2) / Math.max(1e-5, maxW, cy + shelfH);
     boxes.forEach((bx, idx) => {
       const [ox, oy] = placements[idx];
+      let ix = ox, iy = oy, dx = ox, dy = oy;
+      if (bx.diagPos === 'right') {
+        ix = ox; iy = oy + (bx.cellH - bx.h) * 0.5;
+        dx = ox + bx.w + diagGap; dy = oy + (bx.cellH - diagSize) * 0.5;
+      } else {
+        dx = ox + (bx.cellW - diagSize) * 0.5; dy = oy;
+        ix = ox + (bx.cellW - bx.w) * 0.5; iy = oy + diagSize + diagGap;
+      }
       for (const gti of bx.isl.triIndices) for (let c = 0; c < 3; c++) {
         const b = gti*6, ux = (mesh.cornerUVs[b+c*2]-bx.loX)*bx.scale, uy = (mesh.cornerUVs[b+c*2+1]-bx.loY)*bx.scale;
-        mesh.cornerUVs[b+c*2] = (ux+ox)*gScale + marginUV; mesh.cornerUVs[b+c*2+1] = (uy+oy)*gScale + marginUV;
+        mesh.cornerUVs[b+c*2] = (ux+ix)*gScale + marginUV; mesh.cornerUVs[b+c*2+1] = (uy+iy)*gScale + marginUV;
       }
+      mesh.diagramSlots.push({
+        islandId: bx.isl.id,
+        u0: dx*gScale + marginUV, v0: dy*gScale + marginUV,
+        u1: (dx + diagSize)*gScale + marginUV, v1: (dy + diagSize)*gScale + marginUV,
+        islU0: ix*gScale + marginUV, islV0: iy*gScale + marginUV,
+        islU1: (ix + bx.w)*gScale + marginUV, islV1: (iy + bx.h)*gScale + marginUV
+      });
     });
+  }
+
+  function detectTubeLimbsAndSeams(mesh, topo, maxPieces, variantIdx) {
+    const vc = mesh.positions.length;
+    const lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity];
+    for (const p of mesh.positions) for (let k=0; k<3; k++) { lo[k]=Math.min(lo[k],p[k]); hi[k]=Math.max(hi[k],p[k]); }
+    const center = [(lo[0]+hi[0])*0.5, (lo[1]+hi[1])*0.5, (lo[2]+hi[2])*0.5];
+    const meshRadius = Math.max(1e-4, 0.5 * len3(sub3(hi, lo)));
+
+    // Weighted Dijkstra shortest path preferring edges along `biasVec` (e.g. underside/back)
+    const biasedPath = (startV, goalSet, biasVec, forbiddenSet = null) => {
+      const goals = goalSet instanceof Set ? goalSet : new Set([goalSet]);
+      if (goals.has(startV)) return { endV: startV, path: [] };
+      const dist = new Map([[startV, 0]]), prev = new Map(), vis = new Set(), front = [[startV, 0]];
+      let hit = -1;
+      while (front.length && vis.size < 6000) {
+        let bi = 0; for (let i = 1; i < front.length; i++) if (front[i][1] < front[bi][1]) bi = i;
+        const [cur, cost] = front.splice(bi, 1)[0];
+        if (goals.has(cur)) { hit = cur; break; }
+        if (vis.has(cur)) continue; vis.add(cur);
+        const p0 = mesh.positions[cur];
+        for (const ek of (topo.v2e[cur] || [])) {
+          const [a,b] = parseEdge(ek), nb = a === cur ? b : a;
+          if (vis.has(nb) || (forbiddenSet && forbiddenSet.has(nb) && !goals.has(nb))) continue;
+          const nNb = mesh.normals[nb] || [0,1,0];
+          const hiddenMult = biasVec ? (1.0 + 0.85 * Math.max(0, -dot3(nNb, biasVec))) : 1.0;
+          const quadMult = topo.e2q.has(ek) ? 0.72 : 1.28;
+          const w = Math.max(1e-5, len3(sub3(mesh.positions[nb], p0))) * hiddenMult * quadMult;
+          const nc = cost + w;
+          if (nc < (dist.get(nb) ?? Infinity)) { dist.set(nb, nc); prev.set(nb, [cur, ek]); front.push([nb, nc]); }
+        }
+      }
+      if (hit < 0) return null;
+      const path = []; let c = hit;
+      while (prev.has(c)) { const [p, ek] = prev.get(c); path.push(ek); c = p; if (c === startV) break; }
+      return { endV: hit, path: path.reverse() };
+    };
+
+    // Bounded geodesic BFS/Dijkstra from a vertex returning distance array + settled list
+    const geodesicFrom = (starts, maxDist = meshRadius * 2.5) => {
+      const dist = new Float64Array(vc).fill(Infinity), vis = new Uint8Array(vc), front = [], order = [];
+      for (const s of starts) { dist[s] = 0; front.push([s, 0]); }
+      while (front.length) {
+        let bi = 0; for (let i = 1; i < front.length; i++) if (front[i][1] < front[bi][1]) bi = i;
+        const [cur, cost] = front.splice(bi, 1)[0];
+        if (vis[cur]) continue; vis[cur] = 1; order.push(cur);
+        if (cost > maxDist) break;
+        const p0 = mesh.positions[cur];
+        for (const ek of (topo.v2e[cur] || [])) {
+          const [a,b] = parseEdge(ek), nb = a === cur ? b : a;
+          if (vis[nb]) continue;
+          const nc = cost + len3(sub3(mesh.positions[nb], p0));
+          if (nc < dist[nb]) { dist[nb] = nc; front.push([nb, nc]); }
+        }
+      }
+      return { dist, order };
+    };
+
+    // Find up to 6 geometric extremity tips by farthest-point geodesic sampling
+    let seed0 = 0, maxEuc = -1;
+    for (let v = 0; v < vc; v++) { const d = len3(sub3(mesh.positions[v], center)); if (d > maxEuc) { maxEuc = d; seed0 = v; } }
+    const tips = [seed0];
+    let minGeo = geodesicFrom([seed0], Infinity).dist;
+    for (let k = 1; k < 6; k++) {
+      let bestV = -1, bestD = -1;
+      for (let v = 0; v < vc; v++) if (Number.isFinite(minGeo[v]) && minGeo[v] > bestD) { bestD = minGeo[v]; bestV = v; }
+      if (bestV < 0 || bestD < meshRadius * 0.45) break;
+      tips.push(bestV);
+      const dNew = geodesicFrom([bestV], Infinity).dist;
+      for (let v = 0; v < vc; v++) if (dNew[v] < minGeo[v]) minGeo[v] = dNew[v];
+    }
+
+    // Analyze each tip for protruding cylindrical limb collar + hidden zipper seam
+    const tubeCuts = [], shellStep = meshRadius * 0.11;
+    const biasDirs = [[0, -1, 0], [0, 1, 0], [-1, 0, 0], [1, 0, 0]];
+    const biasDir = biasDirs[((variantIdx % 4) + 4) % 4];
+
+    for (const tipV of tips) {
+      const { dist, order } = geodesicFrom([tipV], meshRadius * 1.9);
+      const shells = Array.from({ length: 16 }, () => []);
+      for (const v of order) {
+        const s = Math.min(15, Math.floor(dist[v] / Math.max(1e-5, shellStep)));
+        shells[s].push(v);
+      }
+      const shellR = new Float64Array(16).fill(-1);
+      for (let s = 0; s < 16; s++) {
+        if (shells[s].length < 3) continue;
+        let sc = [0,0,0]; shells[s].forEach((v) => sc = add3(sc, mesh.positions[v]));
+        sc = scale3(sc, 1 / shells[s].length);
+        let rs = 0; shells[s].forEach((v) => rs += len3(sub3(mesh.positions[v], sc)));
+        shellR[s] = rs / shells[s].length;
+      }
+      let slenderCount = 0, sockShell = -1, avgR = 0;
+      for (let s = 1; s < 15; s++) {
+        if (shellR[s] < 0) continue;
+        if (shellR[s] < meshRadius * 0.38) { slenderCount++; avgR += shellR[s]; }
+        if (slenderCount >= 3 && shellR[s+1] > 0 && shellR[s+1] > shellR[s] * 1.42) { sockShell = s; break; }
+        if (slenderCount >= 4 && s >= 7 && shellR[s+1] > shellR[s] * 1.25) { sockShell = s; break; }
+      }
+      if (sockShell < 0 && slenderCount >= 4) sockShell = 6;
+      if (sockShell < 0 || !shells[sockShell].length) continue;
+
+      let sockV = shells[sockShell][0], bestBias = -Infinity;
+      for (const v of shells[sockShell]) {
+        const sc = dot3(mesh.normals[v] || [0,1,0], biasDir);
+        if (sc > bestBias) { bestBias = sc; sockV = v; }
+      }
+      const limbAxis = norm3(sub3(mesh.positions[tipV], mesh.positions[sockV]));
+      if (len3(limbAxis) < 1e-4) continue;
+      const nSock = mesh.normals[sockV] || [0,1,0];
+      let tangentRing = cross3(nSock, limbAxis);
+      if (len3(tangentRing) < 1e-4) tangentRing = cross3(nSock, Math.abs(limbAxis[1]) < 0.9 ? [0,1,0] : [1,0,0]);
+      const collar = traceClosedDirectionalLoop(mesh, topo, sockV, nSock, tangentRing, true);
+      if (!collar.closed || collar.edges.length < 6) continue;
+
+      const collarVerts = new Set();
+      collar.edges.forEach((ek) => { const [a,b] = parseEdge(ek); collarVerts.add(a); collarVerts.add(b); });
+      const zip = biasedPath(tipV, collarVerts, biasDir);
+      const cutEdges = [...collar.edges, ...(zip ? zip.path : [])];
+      const meanLimbR = avgR / Math.max(1, slenderCount);
+      tubeCuts.push({
+        score: len3(sub3(mesh.positions[tipV], mesh.positions[sockV])) / Math.max(1e-4, meanLimbR),
+        edges: cutEdges
+      });
+    }
+    tubeCuts.sort((a, b) => b.score - a.score);
+
+    // Connect two farthest main endpoints along hidden bias meridian so 1-piece shells/cylinders unzip cleanly
+    const seamSet = new Set();
+    if (tips.length >= 2) {
+      let endA = tips[0], endB = tips[1], bestPair = -1;
+      for (let i = 0; i < tips.length; i++) for (let j = i+1; j < tips.length; j++) {
+        const d = len3(sub3(mesh.positions[tips[i]], mesh.positions[tips[j]]));
+        if (d > bestPair) { bestPair = d; endA = tips[i]; endB = tips[j]; }
+      }
+      const spine = biasedPath(endA, endB, biasDir);
+      if (spine && spine.path.length >= 3) spine.path.forEach((ek) => seamSet.add(ek));
+    }
+
+    let islands = extractIslands(mesh, topo, seamSet);
+    for (const tc of tubeCuts) {
+      if (islands.length >= maxPieces) break;
+      const cand = new Set(seamSet);
+      tc.edges.forEach((ek) => cand.add(ek));
+      const test = extractIslands(mesh, topo, cand);
+      if (test.length <= maxPieces) {
+        tc.edges.forEach((ek) => seamSet.add(ek));
+        islands = test;
+      }
+    }
+    if (maxPieces > 1 && islands.length < Math.min(maxPieces, 2)) {
+      const seeds = [], triN = mesh.triangles.map(([a,b,c]) => norm3(cross3(sub3(mesh.positions[b],mesh.positions[a]), sub3(mesh.positions[c],mesh.positions[a]))));
+      for (const [ek, tris] of topo.e2t.entries()) if (tris.length === 2) {
+        const dih = Math.acos(Math.max(-1, Math.min(1, dot3(triN[tris[0]], triN[tris[1]])))), avgN = norm3(add3(triN[tris[0]], triN[tris[1]]));
+        seeds.push({ ek, score: dih + dot3(avgN, biasDir) * 0.6 });
+      }
+      seeds.sort((a, b) => b.score - a.score);
+      const used = new Set();
+      for (const s of seeds) {
+        if (islands.length >= maxPieces) break; if (used.has(s.ek)) continue;
+        const loop = traceQuadEdgeLoop(topo, s.ek, 220); loop.forEach((e) => used.add(e)); if (loop.length < 3) continue;
+        const cand = new Set(seamSet); loop.forEach((e) => cand.add(e));
+        const nextIslands = extractIslands(mesh, topo, cand);
+        if (nextIslands.length <= maxPieces) { loop.forEach((e) => seamSet.add(e)); islands = nextIslands; }
+      }
+    }
+    return { name: `Smart Tubes (${islands.length} pc${islands.length===1?'':'s'})`, seams: seamSet };
   }
 
   function generateLayoutSeams(mesh, topo, maxPieces, variantIdx) {
@@ -1117,22 +1868,7 @@
       }
       return { name: `${chosen.name} (${islands.length} pcs)`, seams: seamSet };
     }
-    const seeds = [], triN = mesh.triangles.map(([a,b,c]) => norm3(cross3(sub3(mesh.positions[b],mesh.positions[a]), sub3(mesh.positions[c],mesh.positions[a]))));
-    for (const [ek, tris] of topo.e2t.entries()) if (tris.length === 2) {
-      const dih = Math.acos(Math.max(-1, Math.min(1, dot3(triN[tris[0]], triN[tris[1]])))), avgN = norm3(add3(triN[tris[0]], triN[tris[1]]));
-      const bias = variantIdx === 1 ? avgN[2] : (variantIdx === 2 ? avgN[0] : (variantIdx === 3 ? avgN[1] : -avgN[2]));
-      seeds.push({ ek, score: dih + bias * 0.6 });
-    }
-    seeds.sort((a, b) => b.score - a.score);
-    const seamSet = new Set(), used = new Set(); let islands = extractIslands(mesh, topo, seamSet);
-    for (const s of seeds) {
-      if (islands.length >= maxPieces && seamSet.size > 0) break; if (used.has(s.ek)) continue;
-      const loop = traceQuadEdgeLoop(topo, s.ek, 220); loop.forEach((e) => used.add(e)); if (loop.length < 3) continue;
-      const cand = new Set(seamSet); loop.forEach((e) => cand.add(e));
-      const nextIslands = extractIslands(mesh, topo, cand);
-      if (nextIslands.length <= maxPieces) { loop.forEach((e) => seamSet.add(e)); islands = nextIslands; if (maxPieces === 1) break; }
-    }
-    return { name: `Auto Layout #${variantIdx + 1}`, seams: seamSet };
+    return detectTubeLimbsAndSeams(mesh, topo, maxPieces, variantIdx);
   }
 
   function suggestNextSeamCut(mesh, topo, distReport) {
@@ -1295,7 +2031,9 @@
     cam: { yaw: 1.02, pitch: 0.22, dist: 4.4, target: [0, -0.1, -0.1] },
     pngCfg: { res: 4096, bg: 'white' },
     show2DUV: true, sync: null,
-    activeSeamVerts: [], liveStrokeEdges: [], hoverEdges: [], loopFlip: false,
+    activeSeamVerts: [], liveStrokeEdges: [], hoverEdges: [], loopFlip: false, snapEnabled: true,
+    showDiagrams: true, smartShapes: true,
+    loopAngleOffset: 0, loopAnchor: null, loopAimArrow: null, shiftHeld: false, lastCursor: null,
     moveSeamChain: [], moveSeamHover: [],
     spaceHeld: false, rotateToggleHeld: false,
     morph: 0.0, animDir: 0, animPlaying: false, layoutName: 'Belly Cut (1-Piece)'
@@ -1336,10 +2074,20 @@
     if (regenerateSeams) { const gen = generateLayoutSeams(state.mesh, state.topo, state.maxPieces, state.layoutVariant); seamSet = gen.seams; state.layoutName = gen.name; }
     const m = { ...state.mesh, cornerUVs: new Float32Array(state.mesh.cornerUVs.length), islandIDs: new Int32Array(state.mesh.triangles.length), seamEdges: new Set(seamSet) };
     const islands = extractIslands(m, state.topo, m.seamEdges);
-    unwrapIslandsInto(m, islands, state.relaxPct, false);
-    packIslands(m, islands, state.marginPct * 0.01);
+    unwrapIslandsInto(m, islands, state.relaxPct, false, state.smartShapes);
+    packIslands(m, islands, state.marginPct * 0.01, state.showDiagrams);
     state.mesh = m; state.dist = analyzeDistortion(m); state.pendingPreview = null;
     syncAllUI(); uploadMeshBuffers(); uploadLineBuffers(); render2DUV();
+  }
+
+  function repackCurrentIslands(reserve = state.showDiagrams) {
+    if (!state.mesh || state.mesh.lockedChecksum) return false;
+    const islands = extractIslands(state.mesh, state.topo, state.mesh.seamEdges);
+    for (const isl of islands) for (const gti of isl.triIndices) state.mesh.islandIDs[gti] = isl.id;
+    packIslands(state.mesh, islands, state.marginPct * 0.01, reserve);
+    state.dist = analyzeDistortion(state.mesh);
+    syncAllUI(); uploadMeshBuffers(); uploadLineBuffers(); render2DUV();
+    return true;
   }
 
   function previewSeamDelta(addEdges, removeEdges) {
@@ -1349,8 +2097,8 @@
     addEdges.forEach((e) => nextSeams.add(e)); removeEdges.forEach((e) => nextSeams.delete(e));
     const prevMesh = { ...state.mesh, cornerUVs: new Float32Array(state.mesh.cornerUVs), islandIDs: new Int32Array(state.mesh.islandIDs), seamEdges: nextSeams };
     const islands = extractIslands(prevMesh, state.topo, nextSeams);
-    unwrapIslandsInto(prevMesh, islands, state.relaxPct, true);
-    packIslands(prevMesh, islands, state.marginPct * 0.01);
+    unwrapIslandsInto(prevMesh, islands, state.relaxPct, true, state.smartShapes);
+    packIslands(prevMesh, islands, state.marginPct * 0.01, state.showDiagrams);
     const projDist = analyzeDistortion(prevMesh);
     state.pendingPreview = { addEdges, removeEdges, curScore: curDist.overall, projScore: projDist.overall, prevMesh, projDist };
     syncPreviewUI(); uploadMeshBuffers(); uploadLineBuffers(); render2DUV();
@@ -1474,6 +2222,205 @@
     lineBuf.count = lPos.length / 3;
   }
 
+  // ===== 3D-Origin Mini-Diagram Renderer (2D Map & Procreate PNG Export) =====
+  const ISLAND_ACCENTS = ['#22d3ee','#34d399','#fbbf24','#fb7185','#a78bfa','#38bdf8','#a3e635','#fb923c','#f472b6','#818cf8'];
+  const diagramThumbCache = new WeakMap();
+
+  function hexToRgb(hex) {
+    const v = parseInt(hex.slice(1), 16);
+    return [(v >> 16) & 255, (v >> 8) & 255, v & 255];
+  }
+
+  function drawRoundedRect(ctx, x, y, w, h, r) {
+    const rr = Math.max(0, Math.min(r, w * 0.5, h * 0.5));
+    ctx.beginPath();
+    ctx.moveTo(x + rr, y);
+    ctx.arcTo(x + w, y, x + w, y + h, rr);
+    ctx.arcTo(x + w, y + h, x, y + h, rr);
+    ctx.arcTo(x, y + h, x, y, rr);
+    ctx.arcTo(x, y, x + w, y, rr);
+    ctx.closePath();
+  }
+
+  function getMeshBounds(mesh) {
+    if (mesh._bounds) return mesh._bounds;
+    const lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity];
+    for (const p of mesh.positions) for (let k = 0; k < 3; k++) { lo[k] = Math.min(lo[k], p[k]); hi[k] = Math.max(hi[k], p[k]); }
+    const center = [(lo[0]+hi[0])*0.5, (lo[1]+hi[1])*0.5, (lo[2]+hi[2])*0.5];
+    const radius = Math.max(1e-4, 0.5 * len3(sub3(hi, lo)));
+    mesh._bounds = { lo, hi, center, radius };
+    return mesh._bounds;
+  }
+
+  function computeIslandViewDir(mesh, islandId) {
+    const { center } = getMeshBounds(mesh);
+    let avgN = [0, 0, 0], sumC = [0, 0, 0], totA = 0;
+    for (let ti = 0; ti < mesh.triangles.length; ti++) {
+      if ((mesh.islandIDs[ti] || 0) !== islandId) continue;
+      const [i0, i1, i2] = mesh.triangles[ti];
+      const p0 = mesh.positions[i0], p1 = mesh.positions[i1], p2 = mesh.positions[i2];
+      const cr = cross3(sub3(p1, p0), sub3(p2, p0)), a = 0.5 * len3(cr);
+      avgN = add3(avgN, cr);
+      const tc = scale3(add3(add3(p0, p1), p2), 1 / 3);
+      sumC = add3(sumC, scale3(tc, a));
+      totA += a;
+    }
+    const nPart = len3(avgN) > 1e-6 ? scale3(norm3(avgN), 0.72) : [0, 0, 0];
+    const islC = totA > 1e-6 ? scale3(sumC, 1 / totA) : center;
+    const off = sub3(islC, center);
+    const cPart = len3(off) > 1e-5 ? scale3(norm3(off), 0.55) : [0, 0, 0];
+    let dir = add3(nPart, cPart);
+    if (len3(dir) < 0.2) dir = [0.72, 0.28, 0.64];
+    else dir = norm3(dir);
+    dir[1] = Math.max(-0.55, Math.min(0.65, dir[1] + 0.18));
+    return norm3(dir);
+  }
+
+  function renderIslandOriginDiagram(ctx, mesh, islandId, x, y, w, h, bgMode = 'dark') {
+    const bounds = getMeshBounds(mesh);
+    const viewDir = computeIslandViewDir(mesh, islandId);
+    const accent = ISLAND_ACCENTS[islandId % ISLAND_ACCENTS.length];
+    const [ar, ag, ab] = hexToRgb(accent);
+    const radiusRect = Math.max(4, Math.min(14, w * 0.08));
+
+    ctx.save();
+    drawRoundedRect(ctx, x, y, w, h, radiusRect);
+    if (bgMode === 'white') ctx.fillStyle = 'rgba(241,245,249,0.96)';
+    else if (bgMode === 'black') ctx.fillStyle = 'rgba(24,29,39,0.96)';
+    else if (bgMode === 'transparent') ctx.fillStyle = 'rgba(15,23,42,0.80)';
+    else ctx.fillStyle = 'rgba(17,22,31,0.94)';
+    ctx.fill();
+    ctx.lineWidth = Math.max(1.2, Math.min(4, w * 0.012));
+    ctx.strokeStyle = bgMode === 'white' ? `rgba(${ar},${ag},${ab},0.85)` : `rgba(${ar},${ag},${ab},0.55)`;
+    ctx.stroke();
+    ctx.clip();
+
+    const upHint = Math.abs(viewDir[1]) > 0.92 ? [0, 0, 1] : [0, 1, 0];
+    const camX = norm3(cross3(upHint, viewDir));
+    const camY = norm3(cross3(viewDir, camX));
+    const cx = x + w * 0.5, cy = y + h * 0.54;
+    const scale = (Math.min(w, h) * 0.37) / bounds.radius;
+
+    const vc = mesh.positions.length;
+    const px = new Float32Array(vc), py = new Float32Array(vc), pz = new Float32Array(vc);
+    for (let vi = 0; vi < vc; vi++) {
+      const dp = sub3(mesh.positions[vi], bounds.center);
+      px[vi] = cx + dot3(dp, camX) * scale;
+      py[vi] = cy - dot3(dp, camY) * scale;
+      pz[vi] = dot3(dp, viewDir);
+    }
+
+    const tris = [];
+    for (let ti = 0; ti < mesh.triangles.length; ti++) {
+      const [i0, i1, i2] = mesh.triangles[ti];
+      const nAvg = scale3(add3(add3(mesh.normals[i0], mesh.normals[i1]), mesh.normals[i2]), 1 / 3);
+      if (dot3(nAvg, viewDir) >= -0.08) tris.push({ ti, i0, i1, i2, nAvg, depth: (pz[i0]+pz[i1]+pz[i2])/3 });
+    }
+    const useAll = tris.length < 10;
+    if (useAll) {
+      tris.length = 0;
+      for (let ti = 0; ti < mesh.triangles.length; ti++) {
+        const [i0, i1, i2] = mesh.triangles[ti];
+        const nAvg = scale3(add3(add3(mesh.normals[i0], mesh.normals[i1]), mesh.normals[i2]), 1 / 3);
+        tris.push({ ti, i0, i1, i2, nAvg, depth: (pz[i0]+pz[i1]+pz[i2])/3 });
+      }
+    }
+    tris.sort((a, b) => a.depth - b.depth);
+
+    const lightDir = norm3(add3(scale3(viewDir, 0.72), scale3(camY, 0.45)));
+    ctx.lineJoin = 'round';
+    for (const tr of tris) {
+      const lum = 0.38 + 0.62 * Math.max(0.05, dot3(tr.nAvg, lightDir));
+      const isTarget = (mesh.islandIDs[tr.ti] || 0) === islandId;
+      let col;
+      if (isTarget) {
+        col = `rgb(${Math.min(255, Math.round(ar * (0.45 + 0.72 * lum)))},${Math.min(255, Math.round(ag * (0.45 + 0.72 * lum)))},${Math.min(255, Math.round(ab * (0.45 + 0.72 * lum)))})`;
+      } else if (bgMode === 'white') {
+        col = `rgb(${Math.round(145 + 68*lum)},${Math.round(154 + 66*lum)},${Math.round(168 + 62*lum)})`;
+      } else {
+        col = `rgb(${Math.round(52 + 56*lum)},${Math.round(62 + 62*lum)},${Math.round(78 + 68*lum)})`;
+      }
+      ctx.beginPath();
+      ctx.moveTo(px[tr.i0], py[tr.i0]);
+      ctx.lineTo(px[tr.i1], py[tr.i1]);
+      ctx.lineTo(px[tr.i2], py[tr.i2]);
+      ctx.closePath();
+      ctx.fillStyle = col;
+      ctx.fill();
+      ctx.strokeStyle = col;
+      ctx.lineWidth = Math.max(0.5, w * 0.003);
+      ctx.stroke();
+    }
+
+    if (mesh.seamEdges && mesh.seamEdges.size) {
+      ctx.strokeStyle = '#fb923c';
+      ctx.lineWidth = Math.max(1.2, Math.min(5, w * 0.015));
+      ctx.beginPath();
+      for (const ek of mesh.seamEdges) {
+        const [u, v] = parseEdge(ek);
+        const nMid = scale3(add3(mesh.normals[u], mesh.normals[v]), 0.5);
+        if (!useAll && dot3(nMid, viewDir) < -0.10) continue;
+        ctx.moveTo(px[u], py[u]);
+        ctx.lineTo(px[v], py[v]);
+      }
+      ctx.stroke();
+    }
+
+    const totalIslands = mesh.diagramSlots ? mesh.diagramSlots.length : 1;
+    const shInfo = mesh.islandShapes ? mesh.islandShapes.get(islandId) : null;
+    const shSuffix = (shInfo && shInfo.usedPrimitive && w >= 95) ? ` • ${shInfo.type === 'Plane' ? 'Flat' : shInfo.type}` : '';
+    const tagText = (totalIslands === 1 ? '#1 (3D)' : `#${islandId + 1}`) + shSuffix;
+    const fontPx = Math.max(9, Math.round(Math.min(w, h) * 0.115));
+    ctx.font = `700 ${fontPx}px sans-serif`;
+    const padX = fontPx * 0.45, pillH = fontPx * 1.38, pillW = ctx.measureText(tagText).width + padX * 2;
+    const bx = x + w * 0.05, by = y + h * 0.05;
+    drawRoundedRect(ctx, bx, by, pillW, pillH, pillH * 0.45);
+    ctx.fillStyle = bgMode === 'white' ? 'rgba(15,23,42,0.88)' : 'rgba(10,14,22,0.84)';
+    ctx.fill();
+    ctx.fillStyle = accent;
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(tagText, bx + padX, by + pillH * 0.52);
+    ctx.restore();
+  }
+
+  function drawAllDiagramSlots(ctx, mesh, ox, oy, sz, bgMode = 'dark', useCache = true) {
+    if (!mesh || !mesh.diagramSlots || !mesh.diagramSlots.length) return;
+    let mapCache = diagramThumbCache.get(mesh);
+    if (useCache && !mapCache) { mapCache = new Map(); diagramThumbCache.set(mesh, mapCache); }
+
+    for (const slot of mesh.diagramSlots) {
+      const px = ox + slot.u0 * sz, py = oy + (1 - slot.v1) * sz;
+      const pw = Math.max(4, (slot.u1 - slot.u0) * sz), ph = Math.max(4, (slot.v1 - slot.v0) * sz);
+      const ix = ox + (slot.islU0 + slot.islU1) * 0.5 * sz;
+      const iy = oy + (1 - (slot.islV0 + slot.islV1) * 0.5) * sz;
+      const dx = px + pw * 0.5, dy = py + ph * 0.5;
+      const accent = ISLAND_ACCENTS[slot.islandId % ISLAND_ACCENTS.length];
+      const [ar, ag, ab] = hexToRgb(accent);
+
+      ctx.save();
+      ctx.strokeStyle = `rgba(${ar},${ag},${ab},0.60)`;
+      ctx.lineWidth = Math.max(1.1, sz * 0.0018);
+      ctx.setLineDash([Math.max(3, sz * 0.006), Math.max(3, sz * 0.006)]);
+      ctx.beginPath(); ctx.moveTo(dx, dy); ctx.lineTo(ix, iy); ctx.stroke();
+      ctx.restore();
+
+      if (useCache && typeof document !== 'undefined') {
+        const key = `${slot.islandId}:${mesh.seamEdges.size}:${bgMode}`;
+        let thumb = mapCache.get(key);
+        if (!thumb) {
+          thumb = document.createElement('canvas');
+          thumb.width = 192; thumb.height = 192;
+          renderIslandOriginDiagram(thumb.getContext('2d'), mesh, slot.islandId, 0, 0, 192, 192, bgMode);
+          mapCache.set(key, thumb);
+        }
+        ctx.drawImage(thumb, px, py, pw, ph);
+      } else {
+        renderIslandOriginDiagram(ctx, mesh, slot.islandId, px, py, pw, ph, bgMode);
+      }
+    }
+  }
+
   function render2DUV() {
     if (!state.show2DUV) return;
     const dpr = Math.min(2, window.devicePixelRatio || 1), rect = uvCanvas.getBoundingClientRect();
@@ -1517,7 +2464,14 @@
       uvCtx.moveTo(bx-12*dpr, by); uvCtx.lineTo(bx+12*dpr, by); uvCtx.moveTo(bx, by-12*dpr); uvCtx.lineTo(bx, by+12*dpr); uvCtx.stroke();
     }
     uvCtx.fillStyle = '#ffffff'; uvCtx.font = `700 ${Math.round(12*dpr)}px sans-serif`; uvCtx.textAlign = 'center';
-    for (const [id, [sx,sy,cnt]] of centers.entries()) { const sc = m.islandPriorities.get(id) || 1; uvCtx.fillText(sc > 1 ? `#${id+1} (${sc}x)` : `#${id+1}`, sx/cnt, sy/cnt); }
+    for (const [id, [sx,sy,cnt]] of centers.entries()) {
+      const sc = m.islandPriorities.get(id) || 1;
+      const shInfo = m.islandShapes ? m.islandShapes.get(id) : null;
+      const shTag = (state.smartShapes && shInfo && shInfo.usedPrimitive) ? ` ${shInfo.type === 'Plane' ? 'Flat' : shInfo.type}` : '';
+      const prioTag = sc > 1 ? ` (${sc}x)` : '';
+      uvCtx.fillText(`#${id+1}${shTag}${prioTag}`, sx/cnt, sy/cnt);
+    }
+    if (state.showDiagrams && m.diagramSlots && m.diagramSlots.length) drawAllDiagramSlots(uvCtx, m, ox, oy, sz, 'dark', true);
     uvCtx.strokeStyle = 'rgba(255,255,255,0.24)'; uvCtx.lineWidth = 1.2*dpr; uvCtx.strokeRect(ox, oy, sz, sz);
   }
 
@@ -1570,23 +2524,44 @@
     syncPreviewUI(); updateSyncBadges();
   }
 
-  // ===== Keyboard Space/Shift Orbit-While-Seaming & Tab Loop Flip =====
+  // ===== Keyboard Space Orbit-While-Seaming, Shift Loop Aiming & Tab 45° Rotation =====
+  const isRotatingMode = () => state.spaceHeld || state.rotateToggleHeld || (state.shiftHeld && state.tool.id !== 'loop');
   const updateRotatePauseUI = () => {
-    const rotating = state.spaceHeld || state.rotateToggleHeld;
+    const rotating = isRotatingMode();
     document.getElementById('seamPauseBadge').style.display = rotating ? 'inline-block' : 'none';
     document.getElementById('btnHoldRotate').classList.toggle('active', rotating);
     canvas.className = `vp-canvas ${(state.tool.id === 'orbit' || rotating) ? '' : 'tool-draw'}`;
   };
+  const stepLoopAngle45 = () => {
+    state.loopAngleOffset = (state.loopAngleOffset + Math.PI / 4) % (Math.PI * 2);
+    const deg = Math.round(state.loopAngleOffset * 180 / Math.PI) % 360;
+    refreshCutLoopPreview();
+    showToast(`Loop angle: ${deg}°`);
+  };
   window.addEventListener('keydown', (e) => {
     if (e.target.tagName === 'INPUT') return;
-    if (e.code === 'Space' || e.key === 'Shift') {
+    if (e.code === 'Space') {
       e.preventDefault();
       state.spaceHeld = true;
       updateRotatePauseUI();
+    } else if (e.key === 'Shift') {
+      state.shiftHeld = true;
+      if (state.tool.id === 'loop') {
+        if (!state.loopAnchor && state.sync && state.sync.vertexIdx != null) {
+          state.loopAnchor = {
+            vertexIdx: state.sync.vertexIdx,
+            pos3D: [...state.sync.pos3D],
+            normal: [...(state.mesh.normals[state.sync.vertexIdx] || [0, 1, 0])],
+            edge: state.sync.nearestEdge
+          };
+        }
+        refreshCutLoopPreview();
+      } else {
+        updateRotatePauseUI();
+      }
     } else if (e.key === 'Tab') {
       e.preventDefault();
-      state.loopFlip = !state.loopFlip;
-      showToast(`Loop direction flipped (${state.loopFlip ? 'Perpendicular' : 'Primary'})`);
+      stepLoopAngle45();
     } else if (e.key === 'Enter' && state.pendingPreview) {
       applyPreview();
     } else if (e.key === 'Escape' && state.pendingPreview) {
@@ -1595,10 +2570,22 @@
     }
   });
   window.addEventListener('keyup', (e) => {
-    if (e.code === 'Space' || e.key === 'Shift') {
+    if (e.code === 'Space') {
       state.spaceHeld = false;
       updateRotatePauseUI();
+    } else if (e.key === 'Shift') {
+      state.shiftHeld = false;
+      state.loopAnchor = null;
+      state.loopAimArrow = null;
+      if (!lassoMode) drawLassoOverlay([]);
+      updateRotatePauseUI();
+      if (state.tool.id === 'loop') refreshCutLoopPreview();
     }
+  });
+  window.addEventListener('blur', () => {
+    state.spaceHeld = false; state.shiftHeld = false; state.loopAnchor = null;
+    if (!lassoMode) drawLassoOverlay([]);
+    updateRotatePauseUI();
   });
 
   // ===== Controls =====
@@ -1612,6 +2599,28 @@
     applyLayoutAndUnwrap(true);
   };
   document.getElementById('btnShuffleLayout').onclick = () => { state.layoutVariant = (state.layoutVariant + 1) % 4; applyLayoutAndUnwrap(true); showToast(`${state.layoutName} • 0 foldovers`); };
+  document.getElementById('ovSmartShapes').onchange = (e) => {
+    if (state.mesh && state.mesh.lockedChecksum) {
+      e.target.checked = state.smartShapes;
+      showToast('Unlock UVs to switch Smart Shape Fit.');
+      return;
+    }
+    state.smartShapes = e.target.checked;
+    if (state.mesh) {
+      applyLayoutAndUnwrap(false);
+      if (state.smartShapes && state.mesh.islandShapes) {
+        let tubes = 0, flats = 0, org = 0;
+        for (const info of state.mesh.islandShapes.values()) {
+          if (info.type === 'Tube' && info.usedPrimitive) tubes++;
+          else if ((info.type === 'Plane' || info.type === 'Shell') && info.usedPrimitive) flats++;
+          else org++;
+        }
+        showToast(`Smart Shape Fit ON — ${tubes} tube${tubes===1?'':'s'}, ${flats} flat/shell, ${org} organic`);
+      } else {
+        showToast('Smart Shape Fit OFF — pure organic unwrap');
+      }
+    }
+  };
   document.getElementById('slGap').oninput = (e) => { state.marginPct = +e.target.value; document.getElementById('lblGap').textContent = `${state.marginPct}%`; applyLayoutAndUnwrap(false); };
   document.getElementById('slRelax').oninput = (e) => { state.relaxPct = +e.target.value; document.getElementById('lblRelax').textContent = `${state.relaxPct}%`; applyLayoutAndUnwrap(false); };
 
@@ -1624,7 +2633,13 @@
     btnAnim.textContent = state.animDir > 0 ? 'Unwrapping...' : 'Wrapping...';
   };
 
-  document.getElementById('btnFlipLoop').onclick = () => { state.loopFlip = !state.loopFlip; showToast(`Loop direction: ${state.loopFlip ? 'Perpendicular' : 'Primary'}`); };
+  document.getElementById('btnSnapToggle').onclick = (e) => {
+    state.snapEnabled = !state.snapEnabled;
+    e.currentTarget.textContent = state.snapEnabled ? 'Snap: ON' : 'Snap: OFF';
+    e.currentTarget.classList.toggle('active', state.snapEnabled);
+    showToast(state.snapEnabled ? 'Snap ON — locks to quad loops & flow' : 'Snap OFF — freehand seam drawing & sliding');
+  };
+  document.getElementById('btnFlipLoop').onclick = stepLoopAngle45;
   document.getElementById('btnHoldRotate').onclick = () => { state.rotateToggleHeld = !state.rotateToggleHeld; updateRotatePauseUI(); };
 
   const toolBox = document.getElementById('toolButtons');
@@ -1632,7 +2647,9 @@
     const b = document.createElement('button'); b.innerHTML = `<span>${t.name}</span><small>${t.desc}</small>`; b.className = t.id === state.tool.id ? 'active' : '';
     b.onmouseenter = () => setExplain(t.name, t.help);
     b.onclick = () => {
-      state.tool = t; state.activeSeamVerts = []; state.liveStrokeEdges = []; state.moveSeamHover = [];
+      state.tool = t; state.activeSeamVerts = []; state.liveStrokeEdges = []; state.moveSeamHover = []; state.moveSeamChain = [];
+      state.loopAnchor = null; state.loopAimArrow = null;
+      drawLassoOverlay([]);
       updateRotatePauseUI();
       [...toolBox.children].forEach((c, i) => c.className = TOOLS[i].id === t.id ? 'active' : '');
       state.hoverEdges = []; uploadLineBuffers(); setExplain(t.name, t.help);
@@ -1656,7 +2673,7 @@
       if (!state.mesh || state.mesh.lockedChecksum) { showToast('Unlock UVs to resize Piece #1.'); return; }
       state.mesh.islandPriorities.set(0, sc);
       const isls = extractIslands(state.mesh, state.topo, state.mesh.seamEdges);
-      packIslands(state.mesh, isls, state.marginPct*0.01); state.dist = analyzeDistortion(state.mesh);
+      packIslands(state.mesh, isls, state.marginPct*0.01, state.showDiagrams); state.dist = analyzeDistortion(state.mesh);
       [...prioBox.children].forEach((c, i) => c.className = [1,2,4,8][i] === sc ? 'active' : '');
       syncAllUI(); uploadMeshBuffers(); render2DUV();
     };
@@ -1664,6 +2681,18 @@
   });
 
   ['ovHeat','ovSeams','ovWire','ovTex','ovVal'].forEach((id) => { document.getElementById(id).onchange = () => { document.getElementById('valBox').style.display = document.getElementById('ovVal').checked ? 'block' : 'none'; uploadLineBuffers(); render2DUV(); }; });
+  document.getElementById('ovDiagrams').onchange = (e) => {
+    state.showDiagrams = e.target.checked;
+    document.getElementById('pngDiagrams').checked = state.showDiagrams;
+    if (!state.mesh) return;
+    if (!state.mesh.lockedChecksum) {
+      repackCurrentIslands(state.showDiagrams);
+      showToast(state.showDiagrams ? 'Re-arranged 2D shapes for 3D diagrams' : 'Packed 2D shapes full-bleed (diagrams off)');
+    } else {
+      render2DUV();
+      if (state.showDiagrams && (!state.mesh.diagramSlots || !state.mesh.diagramSlots.length)) showToast('UVs locked — unlock to re-arrange shapes for 3D diagrams');
+    }
+  };
   document.getElementById('btnToggleUV').onclick = (e) => { state.show2DUV = !state.show2DUV; document.getElementById('uvPanel').classList.toggle('hidden', !state.show2DUV); e.currentTarget.classList.toggle('active', state.show2DUV); if (state.show2DUV) requestAnimationFrame(render2DUV); };
   document.getElementById('btnRewrap').onclick = () => { applyLayoutAndUnwrap(false); showToast('Re-wrapped current cuts'); };
   document.getElementById('btnClearSeams').onclick = () => { if (!state.mesh || state.mesh.lockedChecksum) { showToast('Unlock UVs first.'); return; } pushUndoSnapshot(); state.mesh.seamEdges = new Set(); state.layoutName = 'Custom (No Cuts)'; applyLayoutAndUnwrap(false); };
@@ -1686,7 +2715,7 @@
 
   // Modals & I/O
   const pngModal = document.getElementById('pngModal'), guideModal = document.getElementById('guideModal');
-  document.getElementById('btnPngSheet').onclick = () => pngModal.classList.add('open');
+  document.getElementById('btnPngSheet').onclick = () => { document.getElementById('pngDiagrams').checked = state.showDiagrams; pngModal.classList.add('open'); };
   document.getElementById('btnClosePng').onclick = () => pngModal.classList.remove('open');
   document.getElementById('btnGuide').onclick = () => guideModal.classList.add('open');
   document.getElementById('btnCloseGuide').onclick = () => guideModal.classList.remove('open');
@@ -1694,6 +2723,12 @@
   document.getElementById('pngBgBtns').onclick = (e) => { if (!e.target.dataset.bg) return; state.pngCfg.bg = e.target.dataset.bg; [...e.currentTarget.children].forEach((b) => b.className = b.dataset.bg === state.pngCfg.bg ? 'active' : ''); };
   document.getElementById('btnDownloadPng').onclick = () => {
     if (!state.mesh) return;
+    const wantDiagrams = document.getElementById('pngDiagrams').checked;
+    if (wantDiagrams && !state.mesh.lockedChecksum && (!state.mesh.diagramSlots || !state.mesh.diagramSlots.length)) {
+      state.showDiagrams = true;
+      document.getElementById('ovDiagrams').checked = true;
+      repackCurrentIslands(true);
+    }
     if (document.getElementById('pngLock').checked && !state.mesh.lockedChecksum) { state.mesh.lockedChecksum = computeUVChecksum(state.mesh); syncAllUI(); }
     const sz = state.pngCfg.res, c = document.createElement('canvas'); c.width = sz; c.height = sz; const ctx = c.getContext('2d');
     if (state.pngCfg.bg === 'white') { ctx.fillStyle = '#ffffff'; ctx.fillRect(0,0,sz,sz); } else if (state.pngCfg.bg === 'black') { ctx.fillStyle = '#101216'; ctx.fillRect(0,0,sz,sz); }
@@ -1707,6 +2742,9 @@
       for (let ti = 0; ti < state.mesh.triangles.length; ti++) { const id = state.mesh.islandIDs[ti], b = ti*6, cur = centers.get(id) || [0,0,0]; cur[0]+=state.mesh.cornerUVs[b]+state.mesh.cornerUVs[b+2]+state.mesh.cornerUVs[b+4]; cur[1]+=state.mesh.cornerUVs[b+1]+state.mesh.cornerUVs[b+3]+state.mesh.cornerUVs[b+5]; cur[2]+=3; centers.set(id, cur); }
       ctx.fillStyle = state.pngCfg.bg === 'white' ? '#d74623' : '#ffaf41'; ctx.font = `bold ${Math.round(sz/64)}px sans-serif`; ctx.textAlign = 'center';
       for (const [id, [sx,sy,cnt]] of centers.entries()) ctx.fillText(`#${id+1}`, (sx/cnt)*sz, (1-sy/cnt)*sz);
+    }
+    if (wantDiagrams && state.mesh.diagramSlots && state.mesh.diagramSlots.length) {
+      drawAllDiagramSlots(ctx, state.mesh, 0, 0, sz, state.pngCfg.bg, false);
     }
     c.toBlob((blob) => { downloadBlob(blob, `${state.mesh.name}_UV_${sz}.png`); pngModal.classList.remove('open'); showToast(`Downloaded ${sz}px UV guide`); }, 'image/png');
   };
@@ -1835,34 +2873,201 @@
     return bestHit;
   }
 
-  // ===== 3D Viewport Events (Supports Space/Shift Orbit-While-Seaming + Move Seam + Directional Loops) =====
+  // ===== Slash / Lasso 2D Seam Selection & Screen-Space Picking =====
+  const lassoCanvas = document.getElementById('lassoCanvas');
+  const lassoCtx = lassoCanvas.getContext('2d');
+
+  function segmentsIntersect2D(a, b, c, d) {
+    const ccw = (p1, p2, p3) => (p3[1]-p1[1])*(p2[0]-p1[0]) > (p2[1]-p1[1])*(p3[0]-p1[0]);
+    return (ccw(a, c, d) !== ccw(b, c, d)) && (ccw(a, b, c) !== ccw(a, b, d));
+  }
+  function pointInPoly2D(pt, poly) {
+    let inside = false;
+    for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+      const xi = poly[i][0], yi = poly[i][1], xj = poly[j][0], yj = poly[j][1];
+      if (((yi > pt[1]) !== (yj > pt[1])) && (pt[0] < (xj - xi) * (pt[1] - yi) / ((yj - yi) || 1e-9) + xi)) inside = !inside;
+    }
+    return inside;
+  }
+  function pointSegDist2D(p, a, b) {
+    const dx = b[0]-a[0], dy = b[1]-a[1], l2 = dx*dx + dy*dy;
+    if (l2 < 1e-6) return Math.hypot(p[0]-a[0], p[1]-a[1]);
+    const t = Math.max(0, Math.min(1, ((p[0]-a[0])*dx + (p[1]-a[1])*dy) / l2));
+    return Math.hypot(p[0] - (a[0] + t*dx), p[1] - (a[1] + t*dy));
+  }
+  function getCameraEye() {
+    const { yaw, pitch, dist, target } = state.cam;
+    return [target[0]+Math.cos(pitch)*Math.sin(yaw)*dist, target[1]+Math.sin(pitch)*dist, target[2]+Math.cos(pitch)*Math.cos(yaw)*dist];
+  }
+  function projectPoint3D(p, mvp, rect) {
+    const w = mvp[3]*p[0] + mvp[7]*p[1] + mvp[11]*p[2] + mvp[15];
+    if (w <= 0.01) return null;
+    const nx = (mvp[0]*p[0]+mvp[4]*p[1]+mvp[8]*p[2]+mvp[12])/w, ny = (mvp[1]*p[0]+mvp[5]*p[1]+mvp[9]*p[2]+mvp[13])/w;
+    return [(nx*0.5+0.5)*rect.width, (1-(ny*0.5+0.5))*rect.height];
+  }
+  function isEdgeFrontFacing(m, ek, eye) {
+    const [u, v] = parseEdge(ek), mid = scale3(add3(m.positions[u], m.positions[v]), 0.5);
+    const n = norm3(add3(m.normals[u], m.normals[v])), toCam = norm3(sub3(eye, mid));
+    return dot3(n, toCam) > -0.18;
+  }
+  function pickNearestSeamScreen(clientX, clientY, maxPx = 36) {
+    const m = state.pendingPreview ? state.pendingPreview.prevMesh : state.mesh; if (!m || !m.seamEdges.size) return null;
+    const rect = canvas.getBoundingClientRect(), pt = [clientX - rect.left, clientY - rect.top];
+    const { mvp } = getMats(), eye = getCameraEye();
+    let best = null, bestD = maxPx;
+    for (const ek of m.seamEdges) {
+      if (!isEdgeFrontFacing(m, ek, eye)) continue;
+      const [u, v] = parseEdge(ek);
+      const a = projectPoint3D(m.positions[u], mvp, rect), b = projectPoint3D(m.positions[v], mvp, rect);
+      if (!a || !b) continue;
+      const d = pointSegDist2D(pt, a, b);
+      if (d < bestD) { bestD = d; best = ek; }
+    }
+    return best;
+  }
+  function selectSeamsBySlashOrLasso(screenPts) {
+    const m = state.pendingPreview ? state.pendingPreview.prevMesh : state.mesh;
+    if (!m || !m.seamEdges.size || screenPts.length < 2) return [];
+    const rect = canvas.getBoundingClientRect(), { mvp } = getMats(), eye = getCameraEye();
+    const isClosed = screenPts.length >= 6 && Math.hypot(screenPts[0][0]-screenPts[screenPts.length-1][0], screenPts[0][1]-screenPts[screenPts.length-1][1]) < 95;
+    const hitEdges = [];
+    for (const ek of m.seamEdges) {
+      if (!isEdgeFrontFacing(m, ek, eye)) continue;
+      const [u, v] = parseEdge(ek);
+      const a = projectPoint3D(m.positions[u], mvp, rect), b = projectPoint3D(m.positions[v], mvp, rect);
+      if (!a || !b) continue;
+      let matched = false;
+      for (let i = 0; i < screenPts.length - 1; i++) {
+        if (segmentsIntersect2D(a, b, screenPts[i], screenPts[i+1])) { matched = true; break; }
+      }
+      if (!matched && isClosed) {
+        const mid = [(a[0]+b[0])*0.5, (a[1]+b[1])*0.5];
+        if (pointInPoly2D(mid, screenPts)) matched = true;
+      }
+      if (matched) hitEdges.push(ek);
+    }
+    return hitEdges;
+  }
+  function drawLassoOverlay(pts, color = '#22d3ee') {
+    const rect = canvas.getBoundingClientRect(), dpr = Math.min(2, window.devicePixelRatio || 1);
+    const w = Math.max(10, Math.floor(rect.width*dpr)), h = Math.max(10, Math.floor(rect.height*dpr));
+    if (lassoCanvas.width !== w || lassoCanvas.height !== h) { lassoCanvas.width = w; lassoCanvas.height = h; }
+    lassoCtx.clearRect(0, 0, w, h);
+    if (!pts || pts.length < 2) return;
+    lassoCtx.save();
+    lassoCtx.scale(dpr, dpr);
+    lassoCtx.strokeStyle = color;
+    lassoCtx.lineWidth = 2.5;
+    lassoCtx.setLineDash([7, 5]);
+    lassoCtx.beginPath();
+    lassoCtx.moveTo(pts[0][0], pts[0][1]);
+    for (let i = 1; i < pts.length; i++) lassoCtx.lineTo(pts[i][0], pts[i][1]);
+    const closed = pts.length >= 6 && Math.hypot(pts[0][0]-pts[pts.length-1][0], pts[0][1]-pts[pts.length-1][1]) < 95;
+    if (closed) {
+      lassoCtx.closePath();
+      lassoCtx.fillStyle = color === '#fb7185' ? 'rgba(251,113,133,0.12)' : 'rgba(34,211,238,0.12)';
+      lassoCtx.fill();
+    }
+    lassoCtx.stroke();
+    lassoCtx.restore();
+  }
+
+  function drawLoopAimOverlay(anchorScreen, cursorScreen) {
+    const rect = canvas.getBoundingClientRect(), dpr = Math.min(2, window.devicePixelRatio || 1);
+    const w = Math.max(10, Math.floor(rect.width*dpr)), h = Math.max(10, Math.floor(rect.height*dpr));
+    if (lassoCanvas.width !== w || lassoCanvas.height !== h) { lassoCanvas.width = w; lassoCanvas.height = h; }
+    lassoCtx.clearRect(0, 0, w, h);
+    if (!anchorScreen || !cursorScreen) return;
+    lassoCtx.save();
+    lassoCtx.scale(dpr, dpr);
+    const [ax, ay] = anchorScreen, [cx, cy] = cursorScreen;
+    const dx = cx - ax, dy = cy - ay, dist = Math.hypot(dx, dy);
+    lassoCtx.fillStyle = '#facc15';
+    lassoCtx.strokeStyle = '#0f172a';
+    lassoCtx.lineWidth = 2;
+    lassoCtx.beginPath(); lassoCtx.arc(ax, ay, 5.5, 0, Math.PI * 2); lassoCtx.fill(); lassoCtx.stroke();
+    if (dist > 6) {
+      lassoCtx.strokeStyle = '#22d3ee';
+      lassoCtx.lineWidth = 2.5;
+      lassoCtx.beginPath(); lassoCtx.moveTo(ax, ay); lassoCtx.lineTo(cx, cy); lassoCtx.stroke();
+      const ang = Math.atan2(dy, dx), head = 10;
+      lassoCtx.fillStyle = '#22d3ee';
+      lassoCtx.beginPath();
+      lassoCtx.moveTo(cx, cy);
+      lassoCtx.lineTo(cx - head * Math.cos(ang - 0.45), cy - head * Math.sin(ang - 0.45));
+      lassoCtx.lineTo(cx - head * Math.cos(ang + 0.45), cy - head * Math.sin(ang + 0.45));
+      lassoCtx.closePath();
+      lassoCtx.fill();
+    }
+    lassoCtx.restore();
+  }
+
+  function refreshCutLoopPreview(cursorClientX = null, cursorClientY = null) {
+    if (!state.mesh || state.tool.id !== 'loop' || state.morph > 0.5) return;
+    const cx = cursorClientX ?? state.lastCursor?.clientX;
+    const cy = cursorClientY ?? state.lastCursor?.clientY;
+    const rect = canvas.getBoundingClientRect();
+
+    if (state.shiftHeld && state.loopAnchor) {
+      const { mv, mvp } = getMats();
+      const aScreen = projectPoint3D(state.loopAnchor.pos3D, mvp, rect);
+      const sp = (cx != null && cy != null) ? [cx - rect.left, cy - rect.top] : aScreen;
+      if (aScreen && sp) {
+        const sx = sp[0] - aScreen[0], sy = sp[1] - aScreen[1];
+        drawLoopAimOverlay(aScreen, sp);
+        if (Math.hypot(sx, sy) > 6) {
+          const camX = [mv[0], mv[4], mv[8]], camY = [mv[1], mv[5], mv[9]];
+          const worldDrag = add3(scale3(camX, sx), scale3(camY, -sy));
+          const aimDir = computeLoopAimDir(state.mesh, state.loopAnchor.vertexIdx, state.loopAnchor.normal, state.loopAnchor.edge, 0, worldDrag);
+          state.hoverEdges = traceClosedDirectionalLoop(state.mesh, state.topo, state.loopAnchor.vertexIdx, state.loopAnchor.normal, aimDir, state.snapEnabled).edges;
+        }
+      }
+      uploadLineBuffers();
+      return;
+    }
+
+    const hit = (cx != null && cy != null) ? raycast3D(cx, cy) : state.sync;
+    if (hit && hit.vertexIdx != null) {
+      state.sync = hit;
+      const n0 = state.mesh.normals[hit.vertexIdx] || [0, 1, 0];
+      const aimDir = computeLoopAimDir(state.mesh, hit.vertexIdx, n0, hit.nearestEdge, state.loopAngleOffset, null);
+      state.hoverEdges = traceClosedDirectionalLoop(state.mesh, state.topo, hit.vertexIdx, n0, aimDir, state.snapEnabled).edges;
+      updateSyncBadges(); uploadMeshBuffers(); render2DUV();
+    }
+    uploadLineBuffers();
+  }
+
+  // ===== 3D Viewport Events (Easy 36px Seam Pick + Slash/Lasso + Space/Shift Orbit + Snap Toggle) =====
   const pointers = new Map();
-  let lastPinch = 0, isPointerDown = false, activeMoveChain = null;
+  let lastPinch = 0, isPointerDown = false, activeMoveChain = null, lassoPts = [], lassoMode = null;
 
   canvas.addEventListener('pointerdown', (e) => {
     isPointerDown = true; canvas.setPointerCapture(e.pointerId); pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
     if (pointers.size === 2) { const pts=[...pointers.values()]; lastPinch=Math.hypot(pts[0].x-pts[1].x, pts[0].y-pts[1].y); return; }
-    if (state.spaceHeld || state.rotateToggleHeld) return; // Orbiting while seam is paused!
+    if (isRotatingMode()) return;
 
-    const hit = raycast3D(e.clientX, e.clientY);
+    const rect = canvas.getBoundingClientRect(), sp = [e.clientX - rect.left, e.clientY - rect.top];
+    const hit = (state.tool.id === 'loop' && state.shiftHeld && state.loopAnchor) ? null : raycast3D(e.clientX, e.clientY);
     if (hit) { state.sync = hit; updateSyncBadges(); uploadMeshBuffers(); render2DUV(); }
 
-    if (state.tool.id === 'moveSeam' && hit) {
+    if (state.tool.id === 'moveSeam') {
       if (state.mesh.lockedChecksum) { showToast('Unlock UVs to move seams.'); return; }
-      // Find nearest existing seam edge near hit.pos3D
-      let bestSeam = null, bestD = 0.22;
-      for (const ek of state.mesh.seamEdges) {
-        const [u, v] = parseEdge(ek), d = pointSegDist(hit.pos3D, state.mesh.positions[u], state.mesh.positions[v]);
-        if (d < bestD) { bestD = d; bestSeam = ek; }
-      }
-      if (bestSeam) {
+      const nearSeam = pickNearestSeamScreen(e.clientX, e.clientY, 36);
+      if (nearSeam) {
         pushUndoSnapshot();
-        activeMoveChain = traceConnectedSeam(state.mesh, bestSeam);
+        activeMoveChain = (state.moveSeamChain.includes(nearSeam)) ? [...state.moveSeamChain] : traceConnectedSeam(state.mesh, nearSeam);
         state.moveSeamHover = activeMoveChain;
         uploadLineBuffers();
       } else {
-        showToast('Click directly on an orange seam line to grab & slide it');
+        // Start slash / lasso to select a seam easily!
+        lassoMode = 'select'; lassoPts = [sp]; drawLassoOverlay(lassoPts, '#22d3ee');
       }
+      return;
+    }
+
+    if (state.tool.id === 'erase') {
+      if (state.mesh.lockedChecksum) { showToast('Unlock UVs to erase seams.'); return; }
+      lassoMode = 'erase'; lassoPts = [sp]; drawLassoOverlay(lassoPts, '#fb7185');
       return;
     }
 
@@ -1871,13 +3076,12 @@
       pushUndoSnapshot(); relaxUVAround(hit.uv2D, hit.islandId, 0.16); return;
     }
 
-    const useDraw = (e.pointerType === 'pen' && state.tool.id !== 'orbit') || state.tool.id === 'pencil' || state.tool.id === 'erase';
+    const useDraw = (e.pointerType === 'pen' && state.tool.id !== 'orbit') || state.tool.id === 'pencil';
     if (useDraw && hit) {
-      // Continue from previous endpoint if resuming after Space/Shift orbit!
       if (state.activeSeamVerts.length > 0) {
         const lastV = state.activeSeamVerts[state.activeSeamVerts.length - 1];
         if (lastV !== hit.vertexIdx) {
-          const seg = shortestEdgePath(state.mesh, state.topo, lastV, hit.vertexIdx);
+          const seg = shortestEdgePath(state.mesh, state.topo, lastV, hit.vertexIdx, state.snapEnabled);
           if (seg.length) { state.activeSeamVerts.push(hit.vertexIdx); state.liveStrokeEdges.push(...seg); }
         }
       } else {
@@ -1889,25 +3093,37 @@
   });
 
   canvas.addEventListener('pointermove', (e) => {
-    const rotating = state.spaceHeld || state.rotateToggleHeld;
+    const rotating = isRotatingMode();
+    const rect = canvas.getBoundingClientRect(), sp = [e.clientX - rect.left, e.clientY - rect.top];
+    state.lastCursor = { clientX: e.clientX, clientY: e.clientY };
 
     if (!isPointerDown || !pointers.has(e.pointerId)) {
-      if (state.morph > 0.5) return;
+      if (state.morph > 0.5) { if (!lassoMode) drawLassoOverlay([]); return; }
+      if (state.tool.id === 'loop') {
+        if (state.shiftHeld && !state.loopAnchor) {
+          const hitNow = raycast3D(e.clientX, e.clientY) || state.sync;
+          if (hitNow && hitNow.vertexIdx != null) {
+            state.loopAnchor = { vertexIdx: hitNow.vertexIdx, pos3D: [...hitNow.pos3D], normal: [...(state.mesh.normals[hitNow.vertexIdx] || [0, 1, 0])], edge: hitNow.nearestEdge };
+          }
+        }
+        if (!state.shiftHeld) drawLassoOverlay([]);
+        refreshCutLoopPreview(e.clientX, e.clientY);
+        return;
+      }
+      state.moveSeamHover = [...state.moveSeamChain]; state.hoverEdges = [];
+      if (state.tool.id === 'moveSeam' || state.tool.id === 'erase') {
+        const nearSeam = pickNearestSeamScreen(e.clientX, e.clientY, 36);
+        if (nearSeam) state.moveSeamHover = traceConnectedSeam(state.mesh, nearSeam);
+      }
       const hit = raycast3D(e.clientX, e.clientY);
       if (hit) {
-        state.sync = hit; state.moveSeamHover = []; state.hoverEdges = [];
-        if (state.tool.id === 'loop') {
-          const seed = state.loopFlip ? getPerpendicularQuadEdge(state.topo, hit.vertexIdx, hit.nearestEdge) : hit.nearestEdge;
-          state.hoverEdges = traceQuadEdgeLoop(state.topo, seed, 220);
-        } else if (state.tool.id === 'moveSeam') {
-          let bestSeam = null, bestD = 0.22;
-          for (const ek of state.mesh.seamEdges) { const [u,v]=parseEdge(ek), d=pointSegDist(hit.pos3D, state.mesh.positions[u], state.mesh.positions[v]); if (d<bestD){ bestD=d; bestSeam=ek; } }
-          if (bestSeam) state.moveSeamHover = traceConnectedSeam(state.mesh, bestSeam);
-        } else {
+        state.sync = hit;
+        if (state.tool.id !== 'moveSeam' && state.tool.id !== 'erase') {
           const [a,b,c] = state.mesh.triangles[hit.triIdx]; state.hoverEdges = [edgeKey(a,b), edgeKey(b,c), edgeKey(c,a)];
         }
-        updateSyncBadges(); uploadMeshBuffers(); uploadLineBuffers(); render2DUV();
+        updateSyncBadges(); uploadMeshBuffers(); render2DUV();
       }
+      uploadLineBuffers();
       return;
     }
 
@@ -1920,17 +3136,41 @@
       return;
     }
 
+    if (lassoMode) {
+      lassoPts.push(sp);
+      drawLassoOverlay(lassoPts, lassoMode === 'erase' ? '#fb7185' : '#22d3ee');
+      const matched = selectSeamsBySlashOrLasso(lassoPts);
+      state.moveSeamHover = matched;
+      uploadLineBuffers();
+      return;
+    }
+
     if (state.tool.id === 'moveSeam' && activeMoveChain) {
       const hit = raycast3D(e.clientX, e.clientY);
       if (hit) {
-        const shifted = stepLoopParallel(state.mesh, state.topo, activeMoveChain, hit.pos3D);
-        if (shifted) {
+        let shifted = null;
+        if (state.snapEnabled) {
+          shifted = stepLoopParallel(state.mesh, state.topo, activeMoveChain, hit.pos3D);
+        } else {
+          // Freeform slide when Snap OFF: re-route seam path through the cursor's vertex!
+          const ends = []; const deg = new Map();
+          for (const ek of activeMoveChain) for (const v of parseEdge(ek)) deg.set(v, (deg.get(v)||0)+1);
+          for (const [v, d] of deg.entries()) if (d === 1) ends.push(v);
+          if (ends.length >= 2) {
+            const p1 = shortestEdgePath(state.mesh, state.topo, ends[0], hit.vertexIdx, false);
+            const p2 = shortestEdgePath(state.mesh, state.topo, hit.vertexIdx, ends[1], false);
+            if (p1.length || p2.length) shifted = [...p1, ...p2];
+          } else {
+            shifted = stepLoopParallel(state.mesh, state.topo, activeMoveChain, hit.pos3D);
+          }
+        }
+        if (shifted && shifted.length) {
           activeMoveChain.forEach((ek) => state.mesh.seamEdges.delete(ek));
           shifted.forEach((ek) => state.mesh.seamEdges.add(ek));
-          activeMoveChain = shifted; state.moveSeamHover = shifted;
+          activeMoveChain = shifted; state.moveSeamHover = shifted; state.moveSeamChain = shifted;
           const islands = extractIslands(state.mesh, state.topo, state.mesh.seamEdges);
-          unwrapIslandsInto(state.mesh, islands, state.relaxPct, true);
-          packIslands(state.mesh, islands, state.marginPct*0.01);
+          unwrapIslandsInto(state.mesh, islands, state.relaxPct, true, state.smartShapes);
+          packIslands(state.mesh, islands, state.marginPct*0.01, state.showDiagrams);
           state.dist = analyzeDistortion(state.mesh);
           syncAllUI(); uploadMeshBuffers(); uploadLineBuffers(); render2DUV();
         }
@@ -1940,13 +3180,13 @@
 
     if (state.tool.id === 'relax') { const hit = raycast3D(e.clientX, e.clientY); if (hit) { state.sync = hit; relaxUVAround(hit.uv2D, hit.islandId, 0.16); } return; }
 
-    if (state.tool.id === 'pencil' || state.tool.id === 'erase' || e.pointerType === 'pen') {
+    if (state.tool.id === 'pencil' || e.pointerType === 'pen') {
       const hit = raycast3D(e.clientX, e.clientY);
       if (hit) {
         state.sync = hit;
         if (state.activeSeamVerts.length === 0) state.activeSeamVerts.push(hit.vertexIdx);
         else if (state.activeSeamVerts[state.activeSeamVerts.length - 1] !== hit.vertexIdx) {
-          const seg = shortestEdgePath(state.mesh, state.topo, state.activeSeamVerts[state.activeSeamVerts.length - 1], hit.vertexIdx);
+          const seg = shortestEdgePath(state.mesh, state.topo, state.activeSeamVerts[state.activeSeamVerts.length - 1], hit.vertexIdx, state.snapEnabled);
           if (seg.length) { state.activeSeamVerts.push(hit.vertexIdx); state.liveStrokeEdges.push(...seg); }
         }
         updateSyncBadges(); uploadMeshBuffers(); uploadLineBuffers(); render2DUV();
@@ -1956,23 +3196,49 @@
 
   canvas.addEventListener('pointerup', (e) => {
     isPointerDown = false; pointers.delete(e.pointerId);
+    if (lassoMode) {
+      const matched = selectSeamsBySlashOrLasso(lassoPts);
+      const mode = lassoMode; lassoMode = null; lassoPts = []; drawLassoOverlay([]);
+      if (mode === 'erase') {
+        if (matched.length) previewSeamDelta([], matched);
+        else showToast('Slash across or circle any orange seam to erase it');
+      } else if (mode === 'select') {
+        if (matched.length) {
+          const chainSet = new Set();
+          matched.forEach((ek) => traceConnectedSeam(state.mesh, ek).forEach((ce) => chainSet.add(ce)));
+          state.moveSeamChain = Array.from(chainSet);
+          state.moveSeamHover = state.moveSeamChain;
+          uploadLineBuffers();
+          showToast(`Selected ${state.moveSeamChain.length} seam edges — drag on it to slide!`);
+        } else {
+          state.moveSeamChain = []; state.moveSeamHover = []; uploadLineBuffers();
+        }
+      }
+      return;
+    }
     if (activeMoveChain) {
-      activeMoveChain = null; state.moveSeamHover = [];
-      applyLayoutAndUnwrap(false); // Full-quality unwrap after finishing slide!
+      activeMoveChain = null; state.moveSeamHover = [...state.moveSeamChain];
+      applyLayoutAndUnwrap(false);
       showToast('Moved seam & updated 2D unwrap');
       return;
     }
-    if (state.spaceHeld || state.rotateToggleHeld) return; // Keep active seam intact while rotating!
+    if (isRotatingMode()) return;
 
-    if (state.liveStrokeEdges.length > 0 && (state.tool.id === 'pencil' || state.tool.id === 'erase' || e.pointerType === 'pen')) {
-      previewSeamDelta(state.tool.id === 'erase' ? [] : state.liveStrokeEdges, state.tool.id === 'erase' ? state.liveStrokeEdges : []);
+    if (state.liveStrokeEdges.length > 0 && (state.tool.id === 'pencil' || e.pointerType === 'pen')) {
+      previewSeamDelta(state.liveStrokeEdges, []);
       return;
     }
     if (state.tool.id === 'loop') {
-      const hit = raycast3D(e.clientX, e.clientY);
-      if (hit) {
-        const seed = state.loopFlip ? getPerpendicularQuadEdge(state.topo, hit.vertexIdx, hit.nearestEdge) : hit.nearestEdge;
-        const loop = traceQuadEdgeLoop(state.topo, seed, 220);
+      let loop = (state.hoverEdges && state.hoverEdges.length >= 6) ? [...state.hoverEdges] : [];
+      if (!loop.length) {
+        const hit = raycast3D(e.clientX, e.clientY);
+        if (hit && hit.vertexIdx != null) {
+          const n0 = state.mesh.normals[hit.vertexIdx] || [0, 1, 0];
+          const aimDir = computeLoopAimDir(state.mesh, hit.vertexIdx, n0, hit.nearestEdge, state.loopAngleOffset, null);
+          loop = traceClosedDirectionalLoop(state.mesh, state.topo, hit.vertexIdx, n0, aimDir, state.snapEnabled).edges;
+        }
+      }
+      if (loop.length) {
         const isSeam = loop.every((ek) => state.mesh.seamEdges.has(ek));
         previewSeamDelta(isSeam ? [] : loop, isSeam ? loop : []);
       }
