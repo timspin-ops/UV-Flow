@@ -29,6 +29,19 @@ public struct IslandPriority: Codable, Equatable, Sendable {
     }
 }
 
+/// Per-island manual rotation, scale, and repack lock state (Phase 1).
+public struct IslandTransform: Codable, Equatable, Sendable {
+    public var rotationRadians: Float
+    public var scale: Float
+    public var isLocked: Bool
+
+    public init(rotationRadians: Float = 0, scale: Float = 1.0, isLocked: Bool = false) {
+        self.rotationRadians = rotationRadians
+        self.scale = scale
+        self.isLocked = isLocked
+    }
+}
+
 /// Structure-of-Arrays (SoA) mesh representation tuned for A10 2 GB RAM devices.
 public struct MeshData: Sendable {
     public var name: String
@@ -42,6 +55,7 @@ public struct MeshData: Sendable {
     public var seamEdges: Set<EdgeKey>
     public var islandIDs: [Int32]
     public var islandPriorities: [Int32: IslandPriority]
+    public var islandTransforms: [Int32: IslandTransform]
     public var uvLockState: UVLockState
 
     public init(
@@ -54,6 +68,7 @@ public struct MeshData: Sendable {
         seamEdges: Set<EdgeKey> = [],
         islandIDs: [Int32] = [],
         islandPriorities: [Int32: IslandPriority] = [:],
+        islandTransforms: [Int32: IslandTransform] = [:],
         uvLockState: UVLockState = .unlocked
     ) {
         self.name = name
@@ -63,6 +78,7 @@ public struct MeshData: Sendable {
         self.quads = quads
         self.seamEdges = seamEdges
         self.islandPriorities = islandPriorities
+        self.islandTransforms = islandTransforms
         self.uvLockState = uvLockState
 
         if cornerUVs.count == triangles.count * 3 {

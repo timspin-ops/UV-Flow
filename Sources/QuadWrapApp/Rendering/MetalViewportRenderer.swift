@@ -23,8 +23,8 @@ private struct FrameUniforms {
     var lightDir: SIMD3<Float>
     var time: Float
     var flags: UInt32
-    var _pad0: Float = 0
-    var _pad1: Float = 0
+    var morphProgress: Float = 0.0
+    var flatScale: Float = 3.2
     var _pad2: Float = 0
 }
 
@@ -35,6 +35,15 @@ private struct GPUMeshVertex {
     var barycentric: SIMD3<Float>
     var distortionCls: Float
     var stretchMetric: Float
+    var flatPosition: SIMD3<Float>
+    var flatNormal: SIMD3<Float>
+    var triIslandID: SIMD2<Float>
+}
+
+public struct GPUUVPickHit: Sendable {
+    public let uv: SIMD2<Float>
+    public let triangleIndex: Int
+    public let islandID: Int32
 }
 
 private struct GPUSeamVertex {
@@ -47,6 +56,7 @@ public final class MetalViewportController: NSObject, MTKViewDelegate {
     private let device: MTLDevice
     private let commandQueue: MTLCommandQueue
     private let meshPipeline: MTLRenderPipelineState
+    private let uvIdPipeline: MTLRenderPipelineState
     private let seamPipeline: MTLRenderPipelineState
     private let depthState: MTLDepthStencilState
     private let sampler: MTLSamplerState
@@ -56,6 +66,11 @@ public final class MetalViewportController: NSObject, MTKViewDelegate {
     private var seamBuffer: MTLBuffer?
     private var seamVertexCount: Int = 0
     private var paintedTexture: MTLTexture?
+    private var uvIdTexture: MTLTexture?
+    private var uvIdDepthTexture: MTLTexture?
+
+    /// Wrap <-> Unwrap progress (0.0 = 3D Wrapped, 1.0 = Flat 2D Unwrap). Live painting works at any stop!
+    public var morphProgress: Float = 0.0
 
     // Camera state
     public var yaw: Float = 0.35
@@ -92,6 +107,9 @@ public final class MetalViewportController: NSObject, MTKViewDelegate {
         meshDesc.attributes[3].format = .float3; meshDesc.attributes[3].offset = MemoryLayout<GPUMeshVertex>.offset(of: \.barycentric)!;   meshDesc.attributes[3].bufferIndex = 0
         meshDesc.attributes[4].format = .float;  meshDesc.attributes[4].offset = MemoryLayout<GPUMeshVertex>.offset(of: \.distortionCls)!; meshDesc.attributes[4].bufferIndex = 0
         meshDesc.attributes[5].format = .float;  meshDesc.attributes[5].offset = MemoryLayout<GPUMeshVertex>.offset(of: \.stretchMetric)!; meshDesc.attributes[5].bufferIndex = 0
+        meshDesc.attributes[6].format = .float3; meshDesc.attributes[6].offset = MemoryLayout<GPUMeshVertex>.offset(of: \.flatPosition)!;  meshDesc.attributes[6].bufferIndex = 0
+        meshDesc.attributes[7].format = .float3; meshDesc.attributes[7].offset = MemoryLayout<GPUMeshVertex>.offset(of: \.flatNormal)!;    meshDesc.attributes[7].bufferIndex = 0
+        meshDesc.attributes[8].format = .float2; meshDesc.attributes[8].offset = MemoryLayout<GPUMeshVertex>.offset(of: \.triIslandID)!;   meshDesc.attributes[8].bufferIndex = 0
         meshDesc.layouts[0].stride = stride
 
         let pDesc = MTLRenderPipelineDescriptor()
@@ -101,6 +119,14 @@ public final class MetalViewportController: NSObject, MTKViewDelegate {
         pDesc.colorAttachments[0].pixelFormat = mtkView.colorPixelFormat
         pDesc.depthAttachmentPixelFormat = mtkView.depthStencilPixelFormat
         pDesc.rasterSampleCount = mtkView.sampleCount
+
+        let uvIdDesc = MTLRenderPipelineDescriptor()
+        uvIdDesc.vertexFunction = library.makeFunction(name: "meshVertex")
+        uvIdDesc.fragmentFunction = library.makeFunction(name: "uvIdFragment")
+        uvIdDesc.vertexDescriptor = meshDesc
+        uvIdDesc.colorAttachments[0].pixelFormat = .rgba32Float
+        uvIdDesc.depthAttachmentPixelFormat = .depth32Float
+        uvIdDesc.rasterSampleCount = 1
 
         let seamDesc = MTLVertexDescriptor()
         seamDesc.attributes[0].format = .float3; seamDesc.attributes[0].offset = MemoryLayout<GPUSeamVertex>.offset(of: \.position)!; seamDesc.attributes[0].bufferIndex = 0
@@ -128,6 +154,7 @@ public final class MetalViewportController: NSObject, MTKViewDelegate {
 
         do {
             self.meshPipeline = try dev.makeRenderPipelineState(descriptor: pDesc)
+            self.uvIdPipeline = try dev.makeRenderPipelineState(descriptor: uvIdDesc)
             self.seamPipeline = try dev.makeRenderPipelineState(descriptor: spDesc)
             guard let ds = dev.makeDepthStencilState(descriptor: dsDesc),
                   let sm = dev.makeSamplerState(descriptor: sampDesc) else { return nil }
@@ -165,16 +192,19 @@ public final class MetalViewportController: NSObject, MTKViewDelegate {
         var verts: [GPUMeshVertex] = []
         verts.reserveCapacity(mesh.triangleCount * 3)
 
+        let flatScale = max(0.5, modelRadius * 2.4)
         for (ti, tri) in mesh.triangles.enumerated() {
             let td = ti < distortion.perTriangle.count ? distortion.perTriangle[ti] : nil
             let cls = Float(td?.classification.rawValue ?? 0)
             let stretch = td?.stretchMagnitude ?? 0
+            let islandID = ti < mesh.islandIDs.count ? mesh.islandIDs[ti] : 0
             let indices = [tri.x, tri.y, tri.z]
             for c in 0..<3 {
                 let vi = Int(indices[c])
                 let p = mesh.positions[vi]
                 let n = vi < mesh.normals.count ? mesh.normals[vi] : SIMD3<Float>(0, 1, 0)
                 let uv = mesh.cornerUVs[ti * 3 + c]
+                let flatPos = modelCenter + SIMD3<Float>((uv.x - 0.5) * flatScale, (uv.y - 0.5) * flatScale, 0)
                 verts.append(
                     GPUMeshVertex(
                         position: p,
@@ -182,7 +212,10 @@ public final class MetalViewportController: NSObject, MTKViewDelegate {
                         uv: uv,
                         barycentric: bary[c],
                         distortionCls: cls,
-                        stretchMetric: stretch
+                        stretchMetric: stretch,
+                        flatPosition: flatPos,
+                        flatNormal: SIMD3<Float>(0, 0, 1),
+                        triIslandID: SIMD2<Float>(Float(ti + 1), Float(islandID + 1))
                     )
                 )
             }
@@ -238,6 +271,67 @@ public final class MetalViewportController: NSObject, MTKViewDelegate {
 
     public func releaseCachedResourcesOnMemoryWarning() {
         uploadPlaceholderTexture()
+    }
+
+    /// O(1) GPU UV-ID Hit Buffer readout at any `morphProgress` (0%–100%) for live Apple Pencil painting.
+    public func pickUVAt(screenPoint: CGPoint, viewportSize: CGSize) -> GPUUVPickHit? {
+        guard let vb = vertexBuffer, vertexCount > 0, viewportSize.width > 0, viewportSize.height > 0 else { return nil }
+        let texW = max(1, Int(viewportSize.width * 0.5))
+        let texH = max(1, Int(viewportSize.height * 0.5))
+        if uvIdTexture == nil || uvIdTexture!.width != texW || uvIdTexture!.height != texH {
+            let cDesc = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: .rgba32Float, width: texW, height: texH, mipmapped: false)
+            cDesc.usage = [.renderTarget, .shaderRead]
+            cDesc.storageMode = .shared
+            let dDesc = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: .depth32Float, width: texW, height: texH, mipmapped: false)
+            dDesc.usage = .renderTarget
+            dDesc.storageMode = .private
+            uvIdTexture = device.makeTexture(descriptor: cDesc)
+            uvIdDepthTexture = device.makeTexture(descriptor: dDesc)
+        }
+        guard let colorTex = uvIdTexture, let depthTex = uvIdDepthTexture,
+              let cmd = commandQueue.makeCommandBuffer() else { return nil }
+
+        let rpd = MTLRenderPassDescriptor()
+        rpd.colorAttachments[0].texture = colorTex
+        rpd.colorAttachments[0].loadAction = .clear
+        rpd.colorAttachments[0].storeAction = .store
+        rpd.colorAttachments[0].clearColor = MTLClearColor(red: 0, green: 0, blue: 0, alpha: 0)
+        rpd.depthAttachment.texture = depthTex
+        rpd.depthAttachment.loadAction = .clear
+        rpd.depthAttachment.storeAction = .dontCare
+        rpd.depthAttachment.clearDepth = 1.0
+
+        guard let enc = cmd.makeRenderCommandEncoder(descriptor: rpd) else { return nil }
+        let aspect = Float(viewportSize.width / viewportSize.height)
+        var uniforms = FrameUniforms(
+            mvp: currentMVP(aspect: aspect),
+            modelView: currentViewMatrix(),
+            lightDir: SIMD3<Float>(0.45, 0.72, 0.65),
+            time: 0,
+            flags: 0,
+            morphProgress: morphProgress,
+            flatScale: max(0.5, modelRadius * 2.4)
+        )
+        enc.setDepthStencilState(depthState)
+        enc.setRenderPipelineState(uvIdPipeline)
+        enc.setVertexBuffer(vb, offset: 0, index: 0)
+        enc.setVertexBytes(&uniforms, length: MemoryLayout<FrameUniforms>.stride, index: 1)
+        enc.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: vertexCount)
+        enc.endEncoding()
+        cmd.commit()
+        cmd.waitUntilCompleted()
+
+        let px = max(0, min(texW - 1, Int((screenPoint.x / viewportSize.width) * CGFloat(texW))))
+        let py = max(0, min(texH - 1, Int((screenPoint.y / viewportSize.height) * CGFloat(texH))))
+        var pixel = SIMD4<Float>(repeating: 0)
+        colorTex.getBytes(&pixel, bytesPerRow: texW * MemoryLayout<SIMD4<Float>>.stride, from: MTLRegionMake2D(px, py, 1, 1), mipmapLevel: 0)
+        let triPlusOne = Int(round(pixel.z))
+        guard triPlusOne > 0 else { return nil }
+        return GPUUVPickHit(
+            uv: SIMD2<Float>(pixel.x, pixel.y),
+            triangleIndex: triPlusOne - 1,
+            islandID: Int32(max(0, Int(round(pixel.w)) - 1))
+        )
     }
 
     /// Projects a screen point onto the closest mesh vertex for Apple Pencil seam gestures.
@@ -310,7 +404,9 @@ public final class MetalViewportController: NSObject, MTKViewDelegate {
             modelView: mv,
             lightDir: SIMD3<Float>(0.45, 0.72, 0.65),
             time: Float(CACurrentMediaTime() - startTime),
-            flags: flags
+            flags: flags,
+            morphProgress: morphProgress,
+            flatScale: max(0.5, modelRadius * 2.4)
         )
 
         enc.setDepthStencilState(depthState)

@@ -20,10 +20,14 @@ public enum UVPacker {
     ) {
         guard !islands.isEmpty else { return }
 
-        var boxes: [IslandBox] = []
-        boxes.reserveCapacity(islands.count)
+        let unlockedIslands = islands.filter { !(mesh.islandTransforms[$0.id]?.isLocked ?? false) }
+        guard !unlockedIslands.isEmpty else { return }
 
-        for island in islands {
+        var boxes: [IslandBox] = []
+        boxes.reserveCapacity(unlockedIslands.count)
+
+        for island in unlockedIslands {
+            let transform = mesh.islandTransforms[island.id] ?? IslandTransform()
             // Gather local vertex UVs from mesh.cornerUVs
             var localUVs = Array(repeating: SIMD2<Float>.zero, count: island.vertexCount)
             var area3D: Float = 0
@@ -45,9 +49,10 @@ public enum UVPacker {
                 area2D += 0.5 * abs(d1.x * d2.y - d1.y * d2.x)
             }
 
-            // Equal texel density normalization + 2x/4x/8x priority scale
+            // Equal texel density normalization + 2x/4x/8x priority scale + manual island scale
             let priority = mesh.islandPriorities[island.id] ?? IslandPriority()
-            let priorityFactor = priority.scale.linearFactor
+            let userScale = max(0.25, min(4.0, transform.scale))
+            let priorityFactor = priority.scale.linearFactor * userScale
             if equalTexelDensity, area2D > 1e-9, area3D > 1e-9 {
                 let scale = sqrt(area3D / area2D) * priorityFactor
                 for i in 0..<localUVs.count { localUVs[i] *= scale }
@@ -55,15 +60,21 @@ public enum UVPacker {
                 for i in 0..<localUVs.count { localUVs[i] *= priorityFactor }
             }
 
-            // Choose orientation from 0/90/180/270 minimizing bounding height (keeps shelves tight)
+            // Apply explicit user rotation if set; otherwise choose 0/90/180/270 minimizing shelf height
             var bestUVs = localUVs
             var bestBounds = bounds(of: localUVs)
-            for rotIdx in 1..<4 {
-                let rotated = rotate90(localUVs, steps: rotIdx)
-                let b = bounds(of: rotated)
-                if b.size.y < bestBounds.size.y || (abs(b.size.y - bestBounds.size.y) < 1e-4 && b.size.x < bestBounds.size.x) {
-                    bestUVs = rotated
-                    bestBounds = b
+            if abs(transform.rotationRadians) > 1e-4 {
+                let ca = cos(transform.rotationRadians), sa = sin(transform.rotationRadians)
+                bestUVs = localUVs.map { u in SIMD2<Float>(u.x * ca - u.y * sa, u.x * sa + u.y * ca) }
+                bestBounds = bounds(of: bestUVs)
+            } else {
+                for rotIdx in 1..<4 {
+                    let rotated = rotate90(localUVs, steps: rotIdx)
+                    let b = bounds(of: rotated)
+                    if b.size.y < bestBounds.size.y || (abs(b.size.y - bestBounds.size.y) < 1e-4 && b.size.x < bestBounds.size.x) {
+                        bestUVs = rotated
+                        bestBounds = b
+                    }
                 }
             }
 

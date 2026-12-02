@@ -7,8 +7,8 @@ struct FrameUniforms {
     float3 lightDir;
     float time;
     uint flags; // bit0: heatmap, bit1: wireframe, bit2: texture, bit3: validationMode
-    float _pad0;
-    float _pad1;
+    float morphProgress; // 0.0 = 3D wrapped, 1.0 = flat UV unwrapped
+    float flatScale;
     float _pad2;
 };
 
@@ -19,6 +19,9 @@ struct MeshVertexIn {
     float3 barycentric   [[attribute(3)]];
     float  distortionCls [[attribute(4)]]; // 0=Good, 1=Moderate, 2=Severe, 3=Compressed
     float  stretchMetric [[attribute(5)]];
+    float3 flatPosition  [[attribute(6)]]; // Target unwrapped 2D/2.5D position
+    float3 flatNormal    [[attribute(7)]];
+    float2 triIslandID   [[attribute(8)]]; // x = triIndex + 1, y = islandID + 1
 };
 
 struct MeshVertexOut {
@@ -28,6 +31,7 @@ struct MeshVertexOut {
     float3 barycentric;
     float  distortionCls;
     float  stretchMetric;
+    float2 triIslandID;
 };
 
 struct SeamVertexIn {
@@ -40,18 +44,36 @@ struct SeamVertexOut {
     float4 color;
 };
 
+inline float3 evaluateMorphedPosition(float3 pos3D, float3 flatPos, float3 norm3D, float morphT) {
+    float t = clamp(morphT, 0.0f, 1.0f);
+    float eased = t * t * (3.0f - 2.0f * t);
+    // Subtle outward peel lift mid-animation to reduce island self-intersection
+    float peelArc = sin(eased * 3.14159265f) * 0.12f;
+    return mix(pos3D, flatPos, eased) + norm3D * peelArc;
+}
+
 vertex MeshVertexOut meshVertex(
     MeshVertexIn in [[stage_in]],
     constant FrameUniforms& u [[buffer(1)]]
 ) {
     MeshVertexOut out;
-    out.position = u.mvp * float4(in.position, 1.0);
-    out.viewNormal = normalize((u.modelView * float4(in.normal, 0.0)).xyz);
+    float t = clamp(u.morphProgress, 0.0f, 1.0f);
+    float eased = t * t * (3.0f - 2.0f * t);
+    float3 morphedPos = evaluateMorphedPosition(in.position, in.flatPosition, in.normal, t);
+    float3 morphedNorm = normalize(mix(in.normal, in.flatNormal, eased));
+    out.position = u.mvp * float4(morphedPos, 1.0);
+    out.viewNormal = normalize((u.modelView * float4(morphedNorm, 0.0)).xyz);
     out.uv = in.uv;
     out.barycentric = in.barycentric;
     out.distortionCls = in.distortionCls;
     out.stretchMetric = in.stretchMetric;
+    out.triIslandID = in.triIslandID;
     return out;
+}
+
+/// Phase 2 GPU UV-ID Hit Buffer fragment shader (outputs exact UV, triIndex+1, islandID+1 at any morphT).
+fragment float4 uvIdFragment(MeshVertexOut in [[stage_in]]) {
+    return float4(in.uv.x, in.uv.y, in.triIslandID.x, in.triIslandID.y);
 }
 
 inline float3 heatmapColor(float cls) {
@@ -128,4 +150,58 @@ vertex SeamVertexOut seamVertex(
 
 fragment float4 seamFragment(SeamVertexOut in [[stage_in]]) {
     return in.color;
+}
+
+/// Phase 3 GPU Compute Brush Stamp Kernel (supports hardness, pressure/flow, erase, and procedural stencils).
+struct BrushStampUniforms {
+    float2 centerUV;
+    float  radiusUV;
+    float  hardness;
+    float4 color;      // rgba
+    float  opacity;
+    uint   mode;       // 0=brush, 1=airbrush, 2=erase
+    uint   stencil;    // 0=none, 1=dots, 2=stripes, 3=checker
+    uint   _pad;
+};
+
+kernel void paintBrushKernel(
+    texture2d<float, access::read_write> layerTex [[texture(0)]],
+    constant BrushStampUniforms& u [[buffer(0)]],
+    uint2 gid [[thread_position_in_grid]]
+) {
+    uint w = layerTex.get_width();
+    uint h = layerTex.get_height();
+    if (gid.x >= w || gid.y >= h) return;
+
+    float2 uv = float2((float(gid.x) + 0.5f) / float(w), 1.0f - (float(gid.y) + 0.5f) / float(h));
+    float d = length(uv - u.centerUV);
+    if (d > u.radiusUV) return;
+
+    // Optional procedural stencil mask
+    if (u.stencil == 1u) {
+        float2 cell = fmod(float2(gid), 32.0f) - 16.0f;
+        if (dot(cell, cell) > 81.0f) return;
+    } else if (u.stencil == 2u) {
+        if (fmod(float(gid.x + gid.y), 28.0f) >= 13.0f) return;
+    } else if (u.stencil == 3u) {
+        if (((gid.x / 24u) + (gid.y / 24u)) & 1u) return;
+    }
+
+    float inner = u.radiusUV * clamp(u.hardness, 0.05f, 0.98f);
+    float falloff = 1.0f - smoothstep(inner, u.radiusUV, d);
+    float flow = (u.mode == 1u) ? 0.22f : 1.0f;
+    float alpha = clamp(u.opacity * flow * falloff, 0.0f, 1.0f);
+
+    float4 dst = layerTex.read(gid);
+    float4 outCol;
+    if (u.mode == 2u) {
+        outCol = float4(dst.rgb, dst.a * (1.0f - alpha));
+    } else {
+        float outA = alpha + dst.a * (1.0f - alpha);
+        float3 outRGB = outA > 1e-5f
+            ? (u.color.rgb * alpha + dst.rgb * dst.a * (1.0f - alpha)) / outA
+            : dst.rgb;
+        outCol = float4(outRGB, outA);
+    }
+    layerTex.write(outCol, gid);
 }
