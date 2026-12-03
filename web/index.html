@@ -154,10 +154,21 @@
     opacity: 0; transition: opacity 0.2s ease;
   }
   .status-toast.show { opacity: 1; }
+  .dock.collapsed { display: none !important; }
+  .app.focus-mode .topbar, .app.focus-mode .wizard-bar, .app.focus-mode .dock { display: none !important; }
+  .app.focus-mode .vp-box.uv-box { flex: 1 1 50%; max-width: none; }
+  .app.focus-mode { padding: 4px; gap: 4px; }
+  #focusBar {
+    display: none; position: fixed; top: 8px; left: 50%; transform: translateX(-50%);
+    z-index: 30; padding: 5px 8px; gap: 5px; align-items: center; flex-wrap: wrap;
+    background: rgba(15,23,42,0.92); border: 1px solid rgba(56,189,248,0.45);
+    border-radius: 999px; box-shadow: 0 8px 24px rgba(0,0,0,0.45);
+  }
+  .app.focus-mode #focusBar { display: flex; }
   @media (max-width: 980px) {
     .dock { width: 188px; padding: 7px; }
     .dock.inspector { width: 178px; }
-    .vp-box.uv-box { flex: 0 0 38%; }
+    .vp-box.uv-box { flex: 0 0 42%; max-width: none; }
   }
 </style>
 </head>
@@ -170,10 +181,23 @@
     <span id="seamPauseBadge" class="badge pause" style="display:none;">Seam Paused — Rotating (Release Space)</span>
     <span id="lockBadge" class="badge">UVs Unlocked</span>
     <div class="spacer"></div>
+    <button id="btnFocusCanvas" class="indigo" data-help="Hides toolbars &amp; panels so 100% of your iPad screen is dedicated to the 3D + 2D models for easy painting!">⛶ Full 2D+3D</button>
+    <button id="btnToggleLeftDock" class="active" data-help="Collapse or expand the left Tools &amp; Steps panel to gain screen space.">Tools</button>
+    <button id="btnToggleInspector" class="active" data-help="Collapse or expand the right Wrap Quality &amp; Display panel to gain screen space.">Wrap Quality</button>
     <button id="btnRefGuide" class="primary" data-help="Opens a large Map &amp; Seam Guide showing the 2D map, which seams connect (A↔A), and big 3D diagrams — with PNG export!">Map &amp; Seam Guide</button>
     <button id="btnToggleUV" class="active" data-help="Show or hide the flat 2D UV sheet beside the 3D model.">2D UV View</button>
     <button id="btnUndo" data-help="Undo your last seam cut, seam slide, or smooth brush stroke.">Undo</button>
     <button id="btnGuide" data-help="Open plain-English answers to common UV questions.">? FAQ</button>
+  </div>
+
+  <div id="focusBar">
+    <button id="btnExitFocus" class="primary" style="padding:4px 10px;border-radius:999px;font-size:11px;">✕ Exit Full</button>
+    <button id="btnFocusPaint" style="padding:4px 9px;border-radius:999px;font-size:11px;">Paint</button>
+    <button id="btnFocusErase" style="padding:4px 9px;border-radius:999px;font-size:11px;">Erase</button>
+    <button id="btnFocusFill" style="padding:4px 9px;border-radius:999px;font-size:11px;">Fill</button>
+    <button id="btnFocusPick" style="padding:4px 9px;border-radius:999px;font-size:11px;">Pick</button>
+    <button id="btnFocusOrbit" style="padding:4px 9px;border-radius:999px;font-size:11px;">Orbit</button>
+    <button id="btnFocusPaintOpts" class="indigo" style="padding:4px 9px;border-radius:999px;font-size:11px;">🎨 Options ▾</button>
   </div>
 
   <div class="wizard-bar">
@@ -188,7 +212,7 @@
   </div>
 
   <div class="workspace">
-    <div class="panel dock">
+    <div id="leftDock" class="panel dock">
       <!-- STEP 1 -->
       <div class="wiz-card" data-pane="1" style="display:none;">
         <div class="sec-title">Step 1: Choose Your 3D Model</div>
@@ -327,7 +351,8 @@
             <button id="btnSliceApply" class="fix">Slice &amp; Cap Flat</button>
           </div>
         </div>
-        <div id="paintBar" class="panel" style="display:none;position:absolute;top:40px;left:10px;max-width:calc(100% - 20px);padding:7px 9px;z-index:6;flex-direction:column;gap:5px;background:rgba(15,23,42,0.96);font-size:11px;border-color:rgba(56,189,248,0.35);">
+        <button id="btnPaintOptsToggle" style="display:none;position:absolute;top:8px;left:162px;z-index:7;padding:4px 10px;border-radius:8px;font-size:11px;font-weight:700;background:rgba(14,116,144,0.92);border:1px solid rgba(56,189,248,0.55);color:#fff;">🎨 Paint Options ▾</button>
+        <div id="paintBar" class="panel" style="display:none;position:absolute;top:40px;left:10px;max-width:min(540px,calc(100% - 20px));padding:8px 10px;z-index:12;flex-direction:column;gap:6px;background:rgba(15,23,42,0.97);font-size:11px;border-color:rgba(56,189,248,0.45);box-shadow:0 12px 32px rgba(0,0,0,0.6);">
           <div style="display:flex;flex-wrap:wrap;align-items:center;gap:5px;">
             <select id="selPaintBrush" title="Painting Tool" style="padding:3px 6px;font-size:11px;">
               <option value="brush">Soft Brush</option>
@@ -425,8 +450,11 @@
       </div>
     </div>
 
-    <div class="panel dock inspector">
-      <div class="sec-title">Wrap Quality</div>
+    <div id="rightDock" class="panel dock inspector">
+      <div style="display:flex;align-items:center;justify-content:space-between;">
+        <div class="sec-title">Wrap Quality</div>
+        <button id="btnHideInspectorInDock" style="padding:2px 6px;font-size:10px;" title="Hide Wrap Quality panel">Hide &rsaquo;</button>
+      </div>
       <div style="display:flex;align-items:baseline;justify-content:space-between;">
         <span id="distScore" style="font-size:21px;font-weight:800;color:var(--green);">0.0%</span>
         <span id="islandCountLbl" style="font-size:11px;color:var(--muted);">1 piece</span>
@@ -622,7 +650,7 @@
 (() => {
   'use strict';
   if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
-    navigator.serviceWorker.register('./sw.js?v=2').then((reg) => reg.update()).catch(() => {});
+    navigator.serviceWorker.register('./sw.js?v=3').then((reg) => reg.update()).catch(() => {});
     let swRefreshed = false;
     navigator.serviceWorker.addEventListener('controllerchange', () => {
       if (!swRefreshed) { swRefreshed = true; location.reload(); }
@@ -4380,9 +4408,11 @@
       drawLassoOverlay([]);
       updateRotatePauseUI();
       [...toolBox.children].forEach((c, i) => c.className = TOOLS[i].id === t.id ? 'active' : '');
-      const pb = document.getElementById('paintBar');
-      if (pb) pb.style.display = isPaintToolId(t.id) ? 'flex' : 'none';
-      if (isPaintToolId(t.id)) ensurePaintCanvas(true);
+      const pb = document.getElementById('paintBar'), ptBtn = document.getElementById('btnPaintOptsToggle');
+      const isPaint = isPaintToolId(t.id);
+      if (ptBtn) ptBtn.style.display = isPaint ? 'inline-block' : 'none';
+      if (pb) pb.style.display = 'none'; // Keep 3D model unobstructed; tap Paint Options ▾ to open!
+      if (isPaint) { ensurePaintCanvas(true); syncPaintOptionsToggleLabel(); }
       state.hoverEdges = []; uploadLineBuffers(); setExplain(t.name, t.help);
     };
     toolBox.appendChild(b);
@@ -4465,6 +4495,70 @@
     }
   };
   document.getElementById('btnToggleUV').onclick = (e) => { state.show2DUV = !state.show2DUV; document.getElementById('uvPanel').classList.toggle('hidden', !state.show2DUV); e.currentTarget.classList.toggle('active', state.show2DUV); if (state.show2DUV) requestAnimationFrame(render2DUV); };
+
+  // ===== Collapsible Docks, Fullscreen 2D+3D Focus Mode & Auto-Hiding Paint Options Popover =====
+  const leftDockEl = document.getElementById('leftDock'), rightDockEl = document.getElementById('rightDock'), appRootEl = document.querySelector('.app');
+  const paintBarEl = document.getElementById('paintBar'), paintOptsBtn = document.getElementById('btnPaintOptsToggle');
+
+  function syncPaintOptionsToggleLabel() {
+    if (!paintOptsBtn || !paintBarEl) return;
+    const isOpen = paintBarEl.style.display === 'flex';
+    paintOptsBtn.textContent = isOpen ? '🎨 Paint Options ▴' : '🎨 Paint Options ▾';
+  }
+  function setPaintOptionsOpen(open) {
+    if (!paintBarEl) return;
+    paintBarEl.style.display = open ? 'flex' : 'none';
+    syncPaintOptionsToggleLabel();
+  }
+  if (paintOptsBtn) {
+    paintOptsBtn.onclick = (e) => { e.stopPropagation(); setPaintOptionsOpen(paintBarEl.style.display !== 'flex'); };
+  }
+  document.addEventListener('pointerdown', (e) => {
+    if (!paintBarEl || paintBarEl.style.display !== 'flex') return;
+    if (paintBarEl.contains(e.target) || (paintOptsBtn && paintOptsBtn.contains(e.target)) || (e.target.id === 'btnFocusPaintOpts')) return;
+    setPaintOptionsOpen(false);
+  }, true);
+
+  const toggleLeftDock = () => {
+    const collapsed = leftDockEl.classList.toggle('collapsed');
+    document.getElementById('btnToggleLeftDock').classList.toggle('active', !collapsed);
+    requestAnimationFrame(render2DUV);
+  };
+  const toggleInspector = () => {
+    const collapsed = rightDockEl.classList.toggle('collapsed');
+    document.getElementById('btnToggleInspector').classList.toggle('active', !collapsed);
+    requestAnimationFrame(render2DUV);
+  };
+  document.getElementById('btnToggleLeftDock').onclick = toggleLeftDock;
+  document.getElementById('btnToggleInspector').onclick = toggleInspector;
+  document.getElementById('btnHideInspectorInDock').onclick = toggleInspector;
+
+  const setFocusMode = (on) => {
+    appRootEl.classList.toggle('focus-mode', on);
+    document.getElementById('btnFocusCanvas').classList.toggle('active', on);
+    if (on && !state.show2DUV) {
+      state.show2DUV = true;
+      document.getElementById('uvPanel').classList.remove('hidden');
+      document.getElementById('btnToggleUV').classList.add('active');
+    }
+    requestAnimationFrame(render2DUV);
+  };
+  document.getElementById('btnFocusCanvas').onclick = () => setFocusMode(!appRootEl.classList.contains('focus-mode'));
+  document.getElementById('btnExitFocus').onclick = () => setFocusMode(false);
+  const selectToolById = (id) => {
+    const idx = TOOLS.findIndex((t) => t.id === id);
+    if (idx >= 0 && toolBox.children[idx]) toolBox.children[idx].click();
+  };
+  document.getElementById('btnFocusPaint').onclick = () => selectToolById('paint');
+  document.getElementById('btnFocusErase').onclick = () => selectToolById('paintErase');
+  document.getElementById('btnFocusFill').onclick = () => selectToolById('paintFill');
+  document.getElementById('btnFocusPick').onclick = () => selectToolById('eyedropper');
+  document.getElementById('btnFocusOrbit').onclick = () => selectToolById('orbit');
+  document.getElementById('btnFocusPaintOpts').onclick = (e) => {
+    e.stopPropagation();
+    ensurePaintCanvas(true);
+    setPaintOptionsOpen(paintBarEl.style.display !== 'flex');
+  };
   document.getElementById('btnRewrap').onclick = () => { applyLayoutAndUnwrap(false); showToast('Re-wrapped current cuts'); };
   document.getElementById('btnClearSeams').onclick = () => { if (!state.mesh || state.mesh.lockedChecksum) { showToast('Unlock UVs first.'); return; } pushUndoSnapshot(); state.mesh.seamEdges = new Set(); state.layoutName = 'Custom (No Cuts)'; applyLayoutAndUnwrap(false); };
   document.getElementById('btnDemo').onclick = () => { state.maxPieces = 1; document.getElementById('slMaxPieces').value = 1; document.getElementById('lblMaxPieces').textContent = '1 piece (Single)'; loadAndSolveMesh(buildDemoDinosaur()); };
@@ -5019,9 +5113,13 @@
     if (!state.paint.canvas) return;
     state.paintedImgEl = state.paint.canvas;
     gl.bindTexture(gl.TEXTURE_2D, gpuTex);
+    gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, state.paint.canvas);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    gl.flush();
   }
 
   function rebakePaintToNewUVs(triCount, oldCornerUVs, newCornerUVs) {
@@ -5352,7 +5450,7 @@
         const sx = p.smudgeLastUV[0] * sz, sy = (1 - p.smudgeLastUV[1]) * sz;
         ctx.beginPath(); ctx.arc(x, y, rad, 0, Math.PI * 2); ctx.clip();
         ctx.globalAlpha = Math.min(0.75, p.opacity * 0.65);
-        ctx.drawImage(p.canvas, sx - rad, sy - rad, rad * 2, rad * 2, x - rad, y - rad, rad * 2, rad * 2);
+        ctx.drawImage(p.canvas, x - sx, y - sy);
         ctx.restore();
         return;
       }
@@ -5361,12 +5459,12 @@
         const sx = (p.cloneAnchorUV[0] + du) * sz, sy = (1 - (p.cloneAnchorUV[1] + dv)) * sz;
         ctx.beginPath(); ctx.arc(x, y, rad, 0, Math.PI * 2); ctx.clip();
         ctx.globalAlpha = p.opacity;
-        ctx.drawImage(p.canvas, sx - rad, sy - rad, rad * 2, rad * 2, x - rad, y - rad, rad * 2, rad * 2);
+        ctx.drawImage(p.canvas, x - sx, y - sy);
         ctx.restore();
         return;
       }
 
-      // Render brush dab onto scratch canvas so procedural Texture & per-pixel Stencil compose cleanly!
+      // Render brush dab onto scratch canvas so procedural Texture & per-pixel Stencil compose cleanly on iPad Safari!
       dctx.clearRect(0, 0, dabSize, dabSize);
       dctx.save();
       const [r, g, b] = hexToRgbTuple(p.color);
@@ -5416,7 +5514,10 @@
 
       if (stencilCanvas) {
         dctx.globalCompositeOperation = 'destination-in';
-        dctx.drawImage(stencilCanvas, x - half, y - half, dabSize, dabSize, 0, 0, dabSize, dabSize);
+        dctx.save();
+        dctx.translate(-(x - half), -(y - half));
+        dctx.drawImage(stencilCanvas, 0, 0);
+        dctx.restore();
       }
       dctx.restore();
 
@@ -5425,7 +5526,18 @@
       ctx.restore();
     };
 
-    drawSpot(uvPt);
+    // Interpolate smooth continuous dabs between previous UV and current UV for fluid iPad strokes
+    const prevUV = (!isStrokeStart && p.smudgeLastUV && Math.hypot(uvPt[0] - p.smudgeLastUV[0], uvPt[1] - p.smudgeLastUV[1]) < 0.18) ? p.smudgeLastUV : null;
+    if (prevUV) {
+      const distPx = Math.hypot((uvPt[0] - prevUV[0]) * sz, (uvPt[1] - prevUV[1]) * sz);
+      const steps = Math.max(1, Math.min(18, Math.ceil(distPx / Math.max(2, rad * 0.35))));
+      for (let s = 1; s <= steps; s++) {
+        const f = s / steps;
+        drawSpot([prevUV[0] + (uvPt[0] - prevUV[0]) * f, prevUV[1] + (uvPt[1] - prevUV[1]) * f]);
+      }
+    } else {
+      drawSpot(uvPt);
+    }
     if (p.symX && state.mesh) {
       const pos3 = hit3D || (state.sync && state.sync.pos3D);
       if (pos3) {
@@ -5788,15 +5900,16 @@
     if (state.tool.id === 'pencil' && state.liveStrokeEdges.length === 0) state.activeSeamVerts = [];
   };
 
-  [canvas, uvCanvas].forEach((el) => {
-    el.addEventListener('touchstart', (e) => e.preventDefault(), { passive: false });
-    el.addEventListener('touchmove', (e) => e.preventDefault(), { passive: false });
-  });
-
   canvas.addEventListener('pointerdown', (e) => {
+    const nowMs = performance.now();
+    // Prune stale iPad Safari pointers (or clear palm/finger when Apple Pencil touches down)
+    for (const [pid, pinfo] of pointers.entries()) {
+      if ((nowMs - (pinfo.ts || 0) > 3500) || (e.pointerType === 'pen' && pinfo.type !== 'pen')) pointers.delete(pid);
+    }
+    if (pointers.size === 0) twoFingerGesture = false;
     isPointerDown = true;
     try { canvas.setPointerCapture(e.pointerId); } catch (_) {}
-    pointers.set(e.pointerId, { x: e.clientX, y: e.clientY, type: e.pointerType });
+    pointers.set(e.pointerId, { x: e.clientX, y: e.clientY, type: e.pointerType, ts: nowMs });
     if (pointers.size >= 2) {
       twoFingerGesture = true;
       cancelTransientTouchStroke();
@@ -5922,7 +6035,7 @@
     }
 
     const prev = pointers.get(e.pointerId), dx = e.clientX - prev.x, dy = e.clientY - prev.y;
-    pointers.set(e.pointerId, { x: e.clientX, y: e.clientY, type: prev.type });
+    pointers.set(e.pointerId, { x: e.clientX, y: e.clientY, type: prev.type, ts: performance.now() });
     if (pointers.size >= 3) {
       const pts = [...pointers.values()];
       const mid = [pts.reduce((s, p) => s + p.x, 0) / pts.length, pts.reduce((s, p) => s + p.y, 0) / pts.length];
