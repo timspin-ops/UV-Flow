@@ -80,6 +80,12 @@
   .slider-row { display: flex; flex-direction: column; gap: 3px; font-size: 11.5px; }
   .slider-head { display: flex; justify-content: space-between; font-weight: 600; }
   input[type="range"] { width: 100%; accent-color: var(--accent); cursor: pointer; }
+  select, input[type="number"] {
+    background: #0f172a !important; color: #f8fafc !important;
+    border: 1px solid #475569 !important; border-radius: 6px;
+    font-weight: 600; color-scheme: dark;
+  }
+  select option { background: #0f172a; color: #f8fafc; font-weight: 500; }
 
   .col-btns { display: flex; flex-direction: column; gap: 4px; }
   .col-btns button { text-align: left; padding: 6px 8px; display: flex; flex-direction: column; gap: 1px; }
@@ -238,8 +244,8 @@
 
         <div class="row-btns" id="seamAssistRow">
           <button id="btnSnapToggle" class="active" data-help="Snap ON locks seams along clean quad topology flow and parallel rings. Snap OFF lets you draw or slide seams freely.">Snap: ON</button>
-          <button id="btnFlipLoop" data-help="Shortcut: Tab. Rotates Cut Limb Ring angle by 45° (8 directions) to cross or follow limbs cleanly.">Rotate Loop 45° (Tab)</button>
-          <button id="btnHoldRotate" data-help="Shortcut: Hold Space while seaming (or Shift while drawing) to rotate around the back without losing your seam!">Rotate (Space)</button>
+          <button id="btnFlipLoop" data-help="Rotates Cut Limb Ring angle by 45° (8 directions) to cross or follow limbs cleanly. On iPad: tap-and-drag directly on the model to steer 360°!">Rotate Loop 45°</button>
+          <button id="btnHoldRotate" data-help="Tap to toggle Orbit Lock (or hold the floating Hold: Orbit button) to rotate around the back without losing your seam!">Orbit Lock</button>
         </div>
         <button id="btnOpenSliceStep3" data-help="Slice off a floor, stand, or unwanted base with a glowing 3D cutting plane.">Slice Floor / Stand Plane</button>
         <div class="sec-title" style="margin-top:4px;">Mesh Resolution &amp; Refinement</div>
@@ -321,39 +327,86 @@
             <button id="btnSliceApply" class="fix">Slice &amp; Cap Flat</button>
           </div>
         </div>
-        <div id="paintBar" class="panel" style="display:none;position:absolute;top:40px;left:10px;max-width:calc(100% - 20px);padding:7px 9px;z-index:6;flex-wrap:wrap;align-items:center;gap:6px;background:rgba(15,23,42,0.94);font-size:11px;">
-          <select id="selPaintBrush" style="background:rgba(255,255,255,0.08);color:var(--text);border:1px solid var(--border);border-radius:6px;padding:3px 6px;font-size:11px;">
-            <option value="brush">Brush</option>
-            <option value="airbrush">Airbrush</option>
-            <option value="blur">Blur</option>
-            <option value="smudge">Smudge</option>
-            <option value="clone">Clone Stamp</option>
-            <option value="gradient">Gradient</option>
-          </select>
-          <input id="inpPaintColor" type="color" value="#38bdf8" title="Brush Color" style="width:26px;height:22px;border:none;border-radius:6px;background:none;cursor:pointer;" />
-          <label style="display:flex;align-items:center;gap:3px;"><span>Size</span><input id="slPaintSize" type="range" min="4" max="80" value="22" style="width:52px;" /></label>
-          <label style="display:flex;align-items:center;gap:3px;"><span>Opac</span><input id="slPaintOpacity" type="range" min="10" max="100" value="90" style="width:46px;" /></label>
-          <label style="display:flex;align-items:center;gap:3px;"><span>Hard</span><input id="slPaintHard" type="range" min="0" max="100" value="65" style="width:46px;" /></label>
-          <select id="selPaintStencil" title="Stencil Mask" style="background:rgba(255,255,255,0.08);color:var(--text);border:1px solid var(--border);border-radius:6px;padding:3px 5px;font-size:11px;">
-            <option value="none">No Stencil</option>
-            <option value="dots">Dots Stencil</option>
-            <option value="stripes">Stripes Stencil</option>
-            <option value="checker">Checker Stencil</option>
-          </select>
-          <button id="btnPaintSym" style="padding:3px 7px;font-size:11px;" title="Mirror strokes across X axis">Sym X: OFF</button>
-          <span style="width:1px;height:16px;background:var(--border);"></span>
-          <select id="selPaintLayer" style="background:rgba(255,255,255,0.08);color:var(--text);border:1px solid var(--border);border-radius:6px;padding:3px 5px;font-size:11px;"></select>
-          <select id="selLayerBlend" title="Layer Blend Mode" style="background:rgba(255,255,255,0.08);color:var(--text);border:1px solid var(--border);border-radius:6px;padding:3px 5px;font-size:11px;">
-            <option value="source-over">Normal</option>
-            <option value="multiply">Multiply</option>
-            <option value="screen">Screen</option>
-            <option value="overlay">Overlay</option>
-          </select>
-          <button id="btnAddLayer" style="padding:3px 6px;font-size:11px;" title="Add new paint layer">+Layer</button>
-          <button id="btnToggleLayerVis" style="padding:3px 6px;font-size:11px;" title="Toggle active layer visibility">Hide</button>
-          <button id="btnDelLayer" style="padding:3px 6px;font-size:11px;" title="Delete active layer">Del</button>
-          <button id="btnPaintClear" style="padding:3px 6px;font-size:11px;">Clear</button>
-          <button id="btnSavePaintedPng" class="primary" style="padding:3px 7px;font-size:11px;">Save Paint PNG</button>
+        <div id="paintBar" class="panel" style="display:none;position:absolute;top:40px;left:10px;max-width:calc(100% - 20px);padding:7px 9px;z-index:6;flex-direction:column;gap:5px;background:rgba(15,23,42,0.96);font-size:11px;border-color:rgba(56,189,248,0.35);">
+          <div style="display:flex;flex-wrap:wrap;align-items:center;gap:5px;">
+            <select id="selPaintBrush" title="Painting Tool" style="padding:3px 6px;font-size:11px;">
+              <option value="brush">Soft Brush</option>
+              <option value="pen">Hard Pen</option>
+              <option value="fineliner">Fine Liner</option>
+              <option value="calligraphy">Calligraphy Pen</option>
+              <option value="marker">Marker</option>
+              <option value="airbrush">Airbrush</option>
+              <option value="spray">Spray / Spatter</option>
+              <option value="blur">Blur</option>
+              <option value="smudge">Smudge</option>
+              <option value="clone">Clone Stamp</option>
+              <option value="gradient">Gradient</option>
+            </select>
+            <select id="selPaintTex" title="Surface Material Texture" style="padding:3px 6px;font-size:11px;">
+              <option value="solid">Tex: Solid</option>
+              <option value="rock">Tex: Rock</option>
+              <option value="brick">Tex: Brick</option>
+              <option value="hair">Tex: Hair / Fur</option>
+              <option value="wood">Tex: Wood</option>
+              <option value="bark">Tex: Tree Bark</option>
+              <option value="grass">Tex: Grass</option>
+              <option value="scales">Tex: Scales</option>
+              <option value="noise">Tex: Speckle</option>
+            </select>
+            <select id="selBrushBlend" title="Brush Blend Mode" style="padding:3px 6px;font-size:11px;">
+              <option value="source-over">Brush: Normal</option>
+              <option value="multiply">Brush: Multiply</option>
+              <option value="screen">Brush: Screen</option>
+              <option value="overlay">Brush: Overlay</option>
+              <option value="darken">Brush: Darken</option>
+              <option value="lighten">Brush: Lighten</option>
+              <option value="color-dodge">Brush: Dodge</option>
+              <option value="color-burn">Brush: Burn</option>
+              <option value="difference">Brush: Subtract</option>
+              <option value="exclusion">Brush: Inverse</option>
+            </select>
+            <input id="inpPaintColor" type="color" value="#38bdf8" title="Brush Color" style="width:28px;height:24px;border:1px solid #475569;border-radius:6px;background:#0f172a;cursor:pointer;" />
+            <label style="display:flex;align-items:center;gap:3px;"><span>Size</span><input id="slPaintSize" type="range" min="3" max="90" value="24" style="width:52px;" /></label>
+            <label style="display:flex;align-items:center;gap:3px;"><span>Opac</span><input id="slPaintOpacity" type="range" min="10" max="100" value="90" style="width:44px;" /></label>
+            <label style="display:flex;align-items:center;gap:3px;"><span>Hard</span><input id="slPaintHard" type="range" min="0" max="100" value="65" style="width:44px;" /></label>
+            <label style="display:flex;align-items:center;gap:3px;"><span>TexSz</span><input id="slTexScale" type="range" min="24" max="160" value="64" style="width:44px;" /></label>
+            <button id="btnPaintSym" style="padding:3px 7px;font-size:11px;" title="Mirror strokes across X axis">Sym X: OFF</button>
+            <button id="btnSetCloneSrc" style="display:none;padding:3px 7px;font-size:11px;" class="indigo">Set Clone Src</button>
+          </div>
+          <div style="display:flex;flex-wrap:wrap;align-items:center;gap:5px;border-top:1px solid rgba(255,255,255,0.08);padding-top:5px;">
+            <select id="selPaintStencil" title="Stencil Mask" style="padding:3px 6px;font-size:11px;">
+              <option value="none">Stencil: OFF</option>
+              <option value="scales">Stencil: Scales</option>
+              <option value="dots">Stencil: Dots</option>
+              <option value="stripes">Stencil: Stripes</option>
+              <option value="checker">Stencil: Checker</option>
+              <option value="hex">Stencil: Hex Grid</option>
+              <option value="bricks">Stencil: Bricks</option>
+            </select>
+            <label style="display:flex;align-items:center;gap:3px;"><span>StSz</span><input id="slStencilSize" type="range" min="10" max="120" value="32" style="width:48px;" /></label>
+            <label style="display:flex;align-items:center;gap:3px;"><span>Space</span><input id="slStencilSpacing" type="range" min="0" max="60" value="8" style="width:44px;" /></label>
+            <button id="btnStencilInvert" style="padding:3px 6px;font-size:11px;" title="Invert stencil mask">Inv: OFF</button>
+            <span style="width:1px;height:16px;background:var(--border);"></span>
+            <select id="selPaintLayer" style="padding:3px 6px;font-size:11px;"></select>
+            <select id="selLayerBlend" title="Layer Blend Mode" style="padding:3px 6px;font-size:11px;">
+              <option value="source-over">Layer: Normal</option>
+              <option value="multiply">Layer: Multiply</option>
+              <option value="screen">Layer: Screen</option>
+              <option value="overlay">Layer: Overlay</option>
+              <option value="darken">Layer: Darken</option>
+              <option value="lighten">Layer: Lighten</option>
+              <option value="color-dodge">Layer: Dodge</option>
+              <option value="color-burn">Layer: Burn</option>
+              <option value="difference">Layer: Subtract</option>
+              <option value="exclusion">Layer: Inverse</option>
+            </select>
+            <button id="btnAddLayer" style="padding:3px 6px;font-size:11px;">+Layer</button>
+            <button id="btnToggleLayerVis" style="padding:3px 6px;font-size:11px;">Hide</button>
+            <button id="btnInvertLayer" style="padding:3px 6px;font-size:11px;" title="Invert RGB colors of active layer">Invert</button>
+            <button id="btnDelLayer" style="padding:3px 6px;font-size:11px;">Del</button>
+            <button id="btnPaintClear" style="padding:3px 6px;font-size:11px;">Clear</button>
+            <button id="btnSavePaintedPng" class="primary" style="padding:3px 7px;font-size:11px;">Save Paint PNG</button>
+          </div>
         </div>
         <button id="btnTouchMod" style="position:absolute;left:10px;bottom:52px;z-index:6;padding:8px 12px;border-radius:999px;font-size:11px;font-weight:700;background:rgba(15,23,42,0.88);border:1px solid rgba(56,189,248,0.45);color:#e2e8f0;touch-action:none;" data-help="iPad Touch Modifier: hold with your thumb to temporarily Orbit while painting or seaming!">Hold: Orbit</button>
         <div class="vp-morph-bar">
@@ -569,18 +622,22 @@
 (() => {
   'use strict';
   if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
-    navigator.serviceWorker.register('./sw.js').catch(() => {});
+    navigator.serviceWorker.register('./sw.js?v=2').then((reg) => reg.update()).catch(() => {});
+    let swRefreshed = false;
+    navigator.serviceWorker.addEventListener('controllerchange', () => {
+      if (!swRefreshed) { swRefreshed = true; location.reload(); }
+    });
   }
 
   const TOOLS = [
-    { id: 'orbit',  name: 'Inspect / Orbit', desc: 'Rotate only (never cuts)',     help: 'Safe view mode: drag to rotate, scroll/pinch to zoom, hover to sync 3D <-> 2D spots.' },
-    { id: 'paint',  name: 'Paint Brush',     desc: 'Paint 3D, 2D & mid-unwrap!',   help: 'Paint directly on 3D, 2D UV, or ANY Wrap Progress (0%–100%) with instant bidirectional sync & Pencil pressure!' },
-    { id: 'paintErase', name: 'Erase Paint', desc: 'Restore base clay color',      help: 'Erases painted strokes back to neutral base clay on both 3D and 2D views simultaneously.' },
-    { id: 'paintFill',  name: 'Fill Island', desc: 'Tap piece to flood-fill',      help: 'Tap any 3D or 2D island to fill that UV piece cleanly with the active brush color.' },
-    { id: 'eyedropper', name: 'Pick Color',  desc: 'Sample color from model/UV',   help: 'Tap any spot on the 3D model or 2D sheet to sample its exact painted color.' },
-    { id: 'moveSeam',name:'Move Seam',       desc: 'Click, slash, or circle seam', help: 'Tap near an orange seam (36px grab!), or slash/circle around a seam to select it, then drag to slide it!' },
-    { id: 'pencil', name: 'Draw Seam Cut',   desc: 'Hold Space/Shift to rotate',   help: 'Draw a magenta seam cut. Toggle Snap ON/OFF for quad-aligned or freehand cuts. Hold Space/Shift to rotate!' },
-    { id: 'loop',   name: 'Cut Limb Ring',   desc: 'Shift+Move aim • Tab 45°',     help: 'Hover to aim a closed yellow loop. Hold Shift + move cursor to steer 360°, or press Tab to step 45°!' },
+    { id: 'orbit',  name: 'Inspect / Orbit', desc: 'Rotate only (never cuts)',     help: 'Safe view mode: drag to rotate, 2-finger pinch to zoom, 3-finger drag to pan, tap to sync 3D <-> 2D spots.' },
+    { id: 'paint',  name: 'Paint Brush',     desc: 'Brushes, pens, textures & stencils', help: 'Paint directly on 3D, 2D UV, or ANY Wrap Progress (0%–100%) with brushes, pens, rock/brick/hair/wood/grass textures, stencils & blend modes!' },
+    { id: 'paintErase', name: 'Erase Paint', desc: 'Restore base clay / clear layer', help: 'Erases painted strokes on the active layer cleanly across both 3D and 2D views.' },
+    { id: 'paintFill',  name: 'Fill Island', desc: 'Tap piece to flood-fill',      help: 'Tap any 3D or 2D island to fill that UV piece with the active color or procedural texture.' },
+    { id: 'eyedropper', name: 'Pick Color',  desc: 'Tap model or UV to sample',    help: 'Tap any spot on the 3D model or 2D sheet to sample its exact painted color.' },
+    { id: 'moveSeam',name:'Move Seam',       desc: 'Tap, slash, or circle seam',   help: 'Tap near an orange seam (54px touch grab!), or slash/circle around a seam to select it, then drag to slide it!' },
+    { id: 'pencil', name: 'Draw Seam Cut',   desc: 'Hold Orbit pill to spin',      help: 'Draw a magenta seam cut. Toggle Snap ON/OFF. On iPad: hold the floating Hold: Orbit button or use 2 fingers to spin!' },
+    { id: 'loop',   name: 'Cut Limb Ring',   desc: 'Touch & drag to aim 360°',     help: 'Touch and drag on the model to steer the yellow loop direction 360°, or tap Rotate Loop 45°! Release to preview.' },
     { id: 'relax',  name: 'Smooth Brush',    desc: 'Paint away red stretch',       help: 'Brush over Red/Yellow triangles on the 3D model or 2D sheet to relax stretch cleanly with 0 foldovers.' },
     { id: 'erase',  name: 'Erase Seam',      desc: 'Slash or circle seams to cut', help: 'Slash straight through or draw a lasso circle around orange seams to remove them in one swipe!' },
     { id: 'addVert',name: 'Add Node',        desc: 'Tap 3D face to insert vertex', help: 'Tap anywhere on the 3D model to insert a new vertex/node (1-to-3 watertight split) with interpolated UVs!' },
@@ -3222,10 +3279,12 @@
     slicePlane: { active: false, worldY: null, rollDeg: 0, pitchDeg: 0, flip: false },
     selectedIslandId: 0,
     paint: {
-      color: '#38bdf8', size: 22, opacity: 0.9, hardness: 0.65, symX: false,
-      brushMode: 'brush', stencil: 'none', cloneAnchorUV: null, strokeStartUV: null,
-      smudgeLastUV: null, hasStrokes: false,
-      canvas: null, ctx: null, res: 1024, layers: [], activeLayerIdx: 0, nextLayerId: 1
+      color: '#38bdf8', size: 24, opacity: 0.9, hardness: 0.65, symX: false,
+      brushMode: 'brush', brushBlend: 'source-over', texMode: 'solid', texScale: 64,
+      stencil: 'none', stencilSize: 32, stencilSpacing: 8, stencilInvert: false,
+      cloneAnchorUV: null, strokeStartUV: null, smudgeLastUV: null, hasStrokes: false,
+      canvas: null, ctx: null, res: 1024, layers: [], activeLayerIdx: 0, nextLayerId: 1,
+      _stencilCacheKey: '', _stencilCanvas: null, _texCacheKey: '', _texCanvas: null, _dabCanvas: null
     },
     touchModHeld: false,
     photoCfg: { sens: 48, trimPct: 0, gridRes: 44 },
@@ -5012,15 +5071,201 @@
     return [parseInt(h.slice(0, 2), 16) || 56, parseInt(h.slice(2, 4), 16) || 189, parseInt(h.slice(4, 6), 16) || 248];
   }
 
-  function passesStencilMask(x, y, mode) {
-    if (!mode || mode === 'none') return true;
-    if (mode === 'dots') {
-      const gx = ((x % 32) + 32) % 32 - 16, gy = ((y % 32) + 32) % 32 - 16;
-      return (gx * gx + gy * gy) <= 81;
+  function clamp255(v) { return Math.max(0, Math.min(255, Math.round(v))); }
+  function hash2D(x, y) { const n = Math.sin(x * 127.1 + y * 311.7) * 43758.5453; return n - Math.floor(n); }
+
+  function getStencilMaskCanvas(p) {
+    if (!p.stencil || p.stencil === 'none') return null;
+    const sz = p.res, stSz = Math.max(10, p.stencilSize || 32), sp = Math.max(0, p.stencilSpacing || 0);
+    const key = `${p.stencil}_${stSz}_${sp}_${p.stencilInvert ? 1 : 0}_${sz}`;
+    if (p._stencilCacheKey === key && p._stencilCanvas) return p._stencilCanvas;
+    const c = p._stencilCanvas || document.createElement('canvas');
+    c.width = sz; c.height = sz;
+    const ctx = c.getContext('2d');
+    ctx.clearRect(0, 0, sz, sz);
+    const drawMask = (fillCol) => {
+      ctx.fillStyle = fillCol;
+      ctx.strokeStyle = fillCol;
+      const step = stSz + sp;
+      if (p.stencil === 'dots') {
+        const r = stSz * 0.45;
+        for (let y = step * 0.5; y < sz + step; y += step) {
+          for (let x = step * 0.5; x < sz + step; x += step) {
+            ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
+          }
+        }
+      } else if (p.stencil === 'stripes') {
+        ctx.save();
+        ctx.translate(sz * 0.5, sz * 0.5); ctx.rotate(-Math.PI / 4); ctx.translate(-sz, -sz);
+        for (let x = 0; x < sz * 2.5; x += step) ctx.fillRect(x, 0, stSz * 0.55, sz * 2.5);
+        ctx.restore();
+      } else if (p.stencil === 'checker') {
+        const cell = stSz + sp * 0.5;
+        for (let row = 0; row * cell < sz; row++) {
+          for (let col = 0; col * cell < sz; col++) {
+            if (((row + col) & 1) === 0) ctx.fillRect(col * cell + sp * 0.25, row * cell + sp * 0.25, stSz - sp * 0.25, stSz - sp * 0.25);
+          }
+        }
+      } else if (p.stencil === 'scales') {
+        const rx = stSz * 0.55, ry = stSz * 0.58, stepX = stSz + sp, stepY = Math.max(8, stSz * 0.52 + sp * 0.6);
+        let row = 0;
+        for (let y = 0; y < sz + stepY; y += stepY, row++) {
+          const ox = (row & 1) ? stepX * 0.5 : 0;
+          for (let x = -stepX; x < sz + stepX; x += stepX) {
+            ctx.beginPath();
+            ctx.arc(x + ox, y, rx * 0.86, 0, Math.PI, false);
+            ctx.lineTo(x + ox - rx * 0.86, y - ry * 0.25);
+            ctx.quadraticCurveTo(x + ox, y + ry * 0.15, x + ox + rx * 0.86, y - ry * 0.25);
+            ctx.closePath();
+            ctx.fill();
+          }
+        }
+      } else if (p.stencil === 'hex') {
+        const r = stSz * 0.5, stepX = (stSz + sp) * 0.92, stepY = (stSz + sp) * 0.80;
+        let row = 0;
+        for (let y = 0; y < sz + stepY; y += stepY, row++) {
+          const ox = (row & 1) ? stepX * 0.5 : 0;
+          for (let x = -stepX; x < sz + stepX; x += stepX) {
+            ctx.beginPath();
+            for (let k = 0; k < 6; k++) {
+              const a = (k * Math.PI) / 3 + Math.PI / 6;
+              const px = x + ox + Math.cos(a) * r * 0.86, py = y + Math.sin(a) * r * 0.86;
+              if (k === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+            }
+            ctx.closePath(); ctx.fill();
+          }
+        }
+      } else if (p.stencil === 'bricks') {
+        const bw = stSz * 1.4, bh = stSz * 0.65, gap = Math.max(2, sp * 0.35 + 2);
+        let row = 0;
+        for (let y = 0; y < sz + bh; y += bh + gap, row++) {
+          const ox = (row & 1) ? (bw + gap) * 0.5 : 0;
+          for (let x = -bw; x < sz + bw; x += bw + gap) ctx.fillRect(x + ox, y, bw, bh);
+        }
+      }
+    };
+    if (p.stencilInvert) {
+      ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, sz, sz);
+      ctx.globalCompositeOperation = 'destination-out';
+      drawMask('#ffffff');
+      ctx.globalCompositeOperation = 'source-over';
+    } else {
+      drawMask('#ffffff');
     }
-    if (mode === 'stripes') return (((x + y) % 28) + 28) % 28 < 13;
-    if (mode === 'checker') return ((Math.floor(x / 24) + Math.floor(y / 24)) & 1) === 0;
-    return true;
+    p._stencilCacheKey = key; p._stencilCanvas = c;
+    return c;
+  }
+
+  function getTexturePatternCanvas(p) {
+    if (!p.texMode || p.texMode === 'solid') return null;
+    const sc = Math.max(24, Math.min(160, p.texScale || 64));
+    const key = `${p.texMode}_${p.color}_${sc}`;
+    if (p._texCacheKey === key && p._texCanvas) return p._texCanvas;
+    const tile = sc * 2;
+    const c = p._texCanvas || document.createElement('canvas');
+    c.width = tile; c.height = tile;
+    const ctx = c.getContext('2d');
+    const [r, g, b] = hexToRgbTuple(p.color);
+    const tint = (m) => `rgb(${clamp255(r*m)},${clamp255(g*m)},${clamp255(b*m)})`;
+
+    ctx.fillStyle = tint(0.92);
+    ctx.fillRect(0, 0, tile, tile);
+
+    if (p.texMode === 'rock') {
+      for (let i = 0; i < 90; i++) {
+        const x = hash2D(i, 1) * tile, y = hash2D(i, 2) * tile, rad = (0.06 + hash2D(i, 3) * 0.16) * tile;
+        ctx.fillStyle = tint(0.58 + hash2D(i, 4) * 0.65);
+        ctx.beginPath();
+        for (let k = 0; k < 6; k++) {
+          const a = (k / 6) * Math.PI * 2, rr = rad * (0.65 + hash2D(i * 7 + k, 5) * 0.5);
+          const px = x + Math.cos(a) * rr, py = y + Math.sin(a) * rr;
+          if (k === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+        }
+        ctx.closePath(); ctx.fill();
+      }
+      ctx.strokeStyle = tint(0.32); ctx.lineWidth = 1.2;
+      for (let i = 0; i < 18; i++) {
+        const x = hash2D(i, 11) * tile, y = hash2D(i, 12) * tile;
+        ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + (hash2D(i,13)-0.5)*tile*0.35, y + (hash2D(i,14)-0.5)*tile*0.35); ctx.stroke();
+      }
+    } else if (p.texMode === 'brick') {
+      ctx.fillStyle = tint(0.42); ctx.fillRect(0, 0, tile, tile);
+      const rows = 4, cols = 2, bh = tile / rows, bw = tile / cols, gap = Math.max(2, tile * 0.035);
+      for (let row = 0; row < rows; row++) {
+        const ox = (row & 1) ? bw * 0.5 : 0;
+        for (let col = -1; col <= cols; col++) {
+          const shade = 0.78 + hash2D(row * 13 + col, 7) * 0.34;
+          ctx.fillStyle = tint(shade);
+          ctx.fillRect(col * bw + ox + gap * 0.5, row * bh + gap * 0.5, bw - gap, bh - gap);
+          ctx.fillStyle = tint(shade * 1.15);
+          ctx.fillRect(col * bw + ox + gap * 0.5, row * bh + gap * 0.5, bw - gap, Math.max(1.5, bh * 0.1));
+        }
+      }
+    } else if (p.texMode === 'hair') {
+      for (let i = 0; i < 240; i++) {
+        const x = hash2D(i, 21) * tile, sway = (hash2D(i, 22) - 0.5) * tile * 0.14;
+        ctx.strokeStyle = tint(0.55 + hash2D(i, 23) * 0.72);
+        ctx.lineWidth = 0.7 + hash2D(i, 24) * 1.4;
+        ctx.beginPath(); ctx.moveTo(x, 0); ctx.quadraticCurveTo(x + sway, tile * 0.5, x, tile); ctx.stroke();
+      }
+    } else if (p.texMode === 'wood') {
+      for (let y = 0; y < tile; y += 2) {
+        const wave = Math.sin(y * 0.22) * 0.12 + Math.sin(y * 0.07) * 0.15;
+        ctx.fillStyle = tint(0.84 + wave);
+        ctx.fillRect(0, y, tile, 2);
+      }
+      ctx.strokeStyle = tint(0.52); ctx.lineWidth = 1.1;
+      for (let i = 0; i < 16; i++) {
+        const y0 = (i / 16) * tile;
+        ctx.beginPath();
+        for (let x = 0; x <= tile; x += 6) {
+          const yy = y0 + Math.sin((x / tile) * Math.PI * 2 + i) * (tile * 0.035);
+          if (x === 0) ctx.moveTo(x, yy); else ctx.lineTo(x, yy);
+        }
+        ctx.stroke();
+      }
+    } else if (p.texMode === 'bark') {
+      ctx.fillStyle = tint(0.50); ctx.fillRect(0, 0, tile, tile);
+      for (let i = 0; i < 75; i++) {
+        const x = hash2D(i, 31) * tile, w0 = 2 + hash2D(i, 32) * (tile * 0.09);
+        ctx.fillStyle = tint(0.45 + hash2D(i, 33) * 0.72);
+        ctx.fillRect(x, 0, w0, tile);
+      }
+      ctx.strokeStyle = tint(0.24); ctx.lineWidth = 1.6;
+      for (let i = 0; i < 24; i++) {
+        const x = hash2D(i, 34) * tile;
+        ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x + (hash2D(i, 35) - 0.5) * 10, tile); ctx.stroke();
+      }
+    } else if (p.texMode === 'grass') {
+      ctx.fillStyle = tint(0.62); ctx.fillRect(0, 0, tile, tile);
+      for (let i = 0; i < 260; i++) {
+        const x = hash2D(i, 41) * tile, y = hash2D(i, 42) * tile;
+        const len = tile * (0.09 + hash2D(i, 43) * 0.14), ang = -Math.PI * 0.5 + (hash2D(i, 44) - 0.5) * 0.8;
+        ctx.strokeStyle = tint(0.55 + hash2D(i, 45) * 0.75);
+        ctx.lineWidth = 1.1 + hash2D(i, 46) * 1.2;
+        ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + Math.cos(ang) * len, y + Math.sin(ang) * len); ctx.stroke();
+      }
+    } else if (p.texMode === 'scales') {
+      const rx = tile * 0.18, ry = tile * 0.18;
+      for (let row = -1; row <= 8; row++) {
+        const y = row * ry * 0.85, ox = (row & 1) ? rx : 0;
+        for (let col = -1; col <= 7; col++) {
+          const x = col * rx * 2 + ox;
+          const gr = ctx.createRadialGradient(x, y - ry * 0.25, rx * 0.1, x, y, rx * 1.05);
+          gr.addColorStop(0, tint(1.22)); gr.addColorStop(0.72, tint(0.88)); gr.addColorStop(1, tint(0.45));
+          ctx.fillStyle = gr; ctx.strokeStyle = tint(0.32); ctx.lineWidth = 1.1;
+          ctx.beginPath(); ctx.arc(x, y, rx * 0.96, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        }
+      }
+    } else if (p.texMode === 'noise') {
+      for (let i = 0; i < 420; i++) {
+        const x = hash2D(i, 51) * tile, y = hash2D(i, 52) * tile, rad = 0.8 + hash2D(i, 53) * 2.5;
+        ctx.fillStyle = tint(0.48 + hash2D(i, 54) * 0.82);
+        ctx.beginPath(); ctx.arc(x, y, rad, 0, Math.PI * 2); ctx.fill();
+      }
+    }
+    p._texCacheKey = key; p._texCanvas = c;
+    return c;
   }
 
   function findClosestUVForPos3D(mesh, targetPos) {
@@ -5050,22 +5295,31 @@
     if (!ly || !ly.visible) return;
     const ctx = ly.ctx, sz = p.res;
     const pr = Math.max(0.25, Math.min(1.5, pressure > 0 ? pressure : 1.0));
-    const rad = Math.max(2, p.size * (0.45 + 0.55 * pr));
     const mode = erase ? 'erase' : (p.brushMode || 'brush');
+    let rad = Math.max(2, p.size * (0.45 + 0.55 * pr));
+    if (mode === 'fineliner') rad = Math.max(1.5, p.size * 0.25);
 
     if (isStrokeStart) {
       p.strokeStartUV = [...uvPt];
       p.smudgeLastUV = [...uvPt];
       if (mode === 'clone' && !p.cloneAnchorUV) {
         p.cloneAnchorUV = [...uvPt];
-        showToast('Clone Stamp source set! Drag to clone (switch tools to reset).');
+        showToast('Clone Stamp source set! Drag to paint-clone (tap Set Clone Src to re-pick).');
         return;
       }
     }
 
+    const stencilCanvas = getStencilMaskCanvas(p);
+    const texCanvas = getTexturePatternCanvas(p);
+    const dabSize = Math.max(8, Math.ceil(rad * 2.6) + 4);
+    const dabC = p._dabCanvas || document.createElement('canvas');
+    p._dabCanvas = dabC;
+    if (dabC.width !== dabSize || dabC.height !== dabSize) { dabC.width = dabSize; dabC.height = dabSize; }
+    const dctx = dabC.getContext('2d');
+
     const drawSpot = (uv) => {
       const x = uv[0] * sz, y = (1 - uv[1]) * sz;
-      if (!passesStencilMask(x, y, p.stencil)) return;
+      const half = dabSize * 0.5;
       ctx.save();
       if (mode === 'erase') {
         if (p.activeLayerIdx === 0) {
@@ -5079,7 +5333,10 @@
           ctx.fillStyle = grad;
           ctx.beginPath(); ctx.arc(x, y, rad, 0, Math.PI * 2); ctx.fill();
         }
-      } else if (mode === 'blur') {
+        ctx.restore();
+        return;
+      }
+      if (mode === 'blur') {
         const bx = Math.max(0, Math.floor(x - rad)), by = Math.max(0, Math.floor(y - rad));
         const bw = Math.min(sz - bx, Math.ceil(rad * 2)), bh = Math.min(sz - by, Math.ceil(rad * 2));
         if (bw > 2 && bh > 2) {
@@ -5088,36 +5345,83 @@
           ctx.globalAlpha = Math.min(0.65, p.opacity);
           ctx.drawImage(p.canvas, bx, by, bw, bh, bx, by, bw, bh);
         }
-      } else if (mode === 'smudge' && p.smudgeLastUV) {
+        ctx.restore();
+        return;
+      }
+      if (mode === 'smudge' && p.smudgeLastUV) {
         const sx = p.smudgeLastUV[0] * sz, sy = (1 - p.smudgeLastUV[1]) * sz;
         ctx.beginPath(); ctx.arc(x, y, rad, 0, Math.PI * 2); ctx.clip();
         ctx.globalAlpha = Math.min(0.75, p.opacity * 0.65);
         ctx.drawImage(p.canvas, sx - rad, sy - rad, rad * 2, rad * 2, x - rad, y - rad, rad * 2, rad * 2);
-      } else if (mode === 'clone' && p.cloneAnchorUV && p.strokeStartUV) {
+        ctx.restore();
+        return;
+      }
+      if (mode === 'clone' && p.cloneAnchorUV && p.strokeStartUV) {
         const du = uv[0] - p.strokeStartUV[0], dv = uv[1] - p.strokeStartUV[1];
         const sx = (p.cloneAnchorUV[0] + du) * sz, sy = (1 - (p.cloneAnchorUV[1] + dv)) * sz;
         ctx.beginPath(); ctx.arc(x, y, rad, 0, Math.PI * 2); ctx.clip();
         ctx.globalAlpha = p.opacity;
         ctx.drawImage(p.canvas, sx - rad, sy - rad, rad * 2, rad * 2, x - rad, y - rad, rad * 2, rad * 2);
+        ctx.restore();
+        return;
+      }
+
+      // Render brush dab onto scratch canvas so procedural Texture & per-pixel Stencil compose cleanly!
+      dctx.clearRect(0, 0, dabSize, dabSize);
+      dctx.save();
+      const [r, g, b] = hexToRgbTuple(p.color);
+      const flow = mode === 'airbrush' ? 0.22 : (mode === 'marker' ? 0.55 : 1.0);
+      const alpha = Math.max(0.03, Math.min(1.0, p.opacity * flow * (0.35 + 0.65 * pr)));
+
+      if (mode === 'spray') {
+        dctx.fillStyle = `rgba(${r},${g},${b},${alpha})`;
+        const dots = Math.max(14, Math.round(rad * 1.4));
+        for (let i = 0; i < dots; i++) {
+          const a = Math.random() * Math.PI * 2, rr = Math.sqrt(Math.random()) * rad;
+          dctx.beginPath(); dctx.arc(half + Math.cos(a) * rr, half + Math.sin(a) * rr, 0.8 + Math.random() * 2.2, 0, Math.PI * 2); dctx.fill();
+        }
+      } else if (mode === 'calligraphy') {
+        dctx.translate(half, half); dctx.rotate(-Math.PI / 5);
+        dctx.fillStyle = `rgba(${r},${g},${b},${alpha})`;
+        dctx.beginPath(); dctx.ellipse(0, 0, rad * 1.15, Math.max(1.5, rad * 0.28), 0, 0, Math.PI * 2); dctx.fill();
+      } else if (mode === 'marker') {
+        dctx.fillStyle = `rgba(${r},${g},${b},${alpha})`;
+        dctx.fillRect(half - rad * 0.85, half - rad * 0.45, rad * 1.7, rad * 0.9);
       } else if (mode === 'gradient' && p.strokeStartUV) {
-        const sx = p.strokeStartUV[0] * sz, sy = (1 - p.strokeStartUV[1]) * sz;
-        const [r, g, b] = hexToRgbTuple(p.color);
-        const grad = ctx.createLinearGradient(sx, sy, x, y);
-        grad.addColorStop(0, `rgba(${r},${g},${b},${p.opacity * 0.35})`);
+        const sx = p.strokeStartUV[0] * sz - (x - half), sy = (1 - p.strokeStartUV[1]) * sz - (y - half);
+        const grad = dctx.createLinearGradient(sx, sy, half, half);
+        grad.addColorStop(0, `rgba(${r},${g},${b},${alpha * 0.5})`);
         grad.addColorStop(1, `rgba(${r},${g},${b},0)`);
-        ctx.fillStyle = grad;
-        ctx.beginPath(); ctx.arc(x, y, rad * 1.4, 0, Math.PI * 2); ctx.fill();
+        dctx.fillStyle = grad;
+        dctx.beginPath(); dctx.arc(half, half, rad * 1.2, 0, Math.PI * 2); dctx.fill();
       } else {
-        const [r, g, b] = hexToRgbTuple(p.color);
-        const flow = mode === 'airbrush' ? 0.22 : 1.0;
-        const alpha = Math.max(0.03, Math.min(1.0, p.opacity * flow * (0.35 + 0.65 * pr)));
-        const innerR = rad * Math.max(0.05, Math.min(0.95, mode === 'airbrush' ? 0.08 : p.hardness));
-        const grad = ctx.createRadialGradient(x, y, innerR, x, y, rad);
+        const hard = (mode === 'pen' || mode === 'fineliner') ? 0.96 : (mode === 'airbrush' ? 0.05 : p.hardness);
+        const innerR = rad * Math.max(0.04, Math.min(0.98, hard));
+        const grad = dctx.createRadialGradient(half, half, innerR, half, half, rad);
         grad.addColorStop(0, `rgba(${r},${g},${b},${alpha})`);
         grad.addColorStop(1, `rgba(${r},${g},${b},0)`);
-        ctx.fillStyle = grad;
-        ctx.beginPath(); ctx.arc(x, y, rad, 0, Math.PI * 2); ctx.fill();
+        dctx.fillStyle = grad;
+        dctx.beginPath(); dctx.arc(half, half, rad, 0, Math.PI * 2); dctx.fill();
       }
+
+      if (texCanvas) {
+        dctx.globalCompositeOperation = 'source-in';
+        const pat = dctx.createPattern(texCanvas, 'repeat');
+        dctx.save();
+        dctx.translate(-(x - half), -(y - half));
+        dctx.fillStyle = pat;
+        dctx.fillRect(x - half, y - half, dabSize, dabSize);
+        dctx.restore();
+      }
+
+      if (stencilCanvas) {
+        dctx.globalCompositeOperation = 'destination-in';
+        dctx.drawImage(stencilCanvas, x - half, y - half, dabSize, dabSize, 0, 0, dabSize, dabSize);
+      }
+      dctx.restore();
+
+      ctx.globalCompositeOperation = p.brushBlend || 'source-over';
+      ctx.drawImage(dabC, x - half, y - half);
       ctx.restore();
     };
 
@@ -5140,8 +5444,11 @@
     const p = ensurePaintCanvas(true), ly = p.layers[p.activeLayerIdx] || p.layers[0];
     if (!ly) return;
     const ctx = ly.ctx, sz = p.res;
+    const texCanvas = getTexturePatternCanvas(p);
+    const fillStyle = texCanvas ? ctx.createPattern(texCanvas, 'repeat') : p.color;
     ctx.save();
-    ctx.fillStyle = p.color; ctx.strokeStyle = p.color; ctx.lineWidth = 3;
+    ctx.globalCompositeOperation = p.brushBlend || 'source-over';
+    ctx.fillStyle = fillStyle; ctx.strokeStyle = fillStyle; ctx.lineWidth = 3;
     for (let ti = 0; ti < state.mesh.triangles.length; ti++) {
       if ((state.mesh.islandIDs[ti] || 0) !== islandId) continue;
       const b = ti * 6;
@@ -5155,7 +5462,7 @@
     p.hasStrokes = true;
     compositePaintLayers();
     render2DUV();
-    showToast(`Filled Piece #${islandId + 1} on ${ly.name}`);
+    showToast(`Filled Piece #${islandId + 1} (${p.texMode === 'solid' ? p.color : p.texMode}) on ${ly.name}`);
   }
 
   function pickColorAtUV(uvPt) {
@@ -5173,9 +5480,31 @@
 
   document.getElementById('selPaintBrush').onchange = (e) => {
     state.paint.brushMode = e.target.value;
+    const btnClone = document.getElementById('btnSetCloneSrc');
+    if (btnClone) btnClone.style.display = state.paint.brushMode === 'clone' ? 'inline-block' : 'none';
     if (state.paint.brushMode === 'clone') { state.paint.cloneAnchorUV = null; showToast('Clone Stamp: Tap once to set source, then paint!'); }
   };
+  document.getElementById('btnSetCloneSrc').onclick = () => { state.paint.cloneAnchorUV = null; showToast('Tap anywhere on 3D or 2D to set new Clone source!'); };
+  document.getElementById('selPaintTex').onchange = (e) => { state.paint.texMode = e.target.value; };
+  document.getElementById('selBrushBlend').onchange = (e) => { state.paint.brushBlend = e.target.value; };
+  document.getElementById('slTexScale').oninput = (e) => { state.paint.texScale = +e.target.value; };
   document.getElementById('selPaintStencil').onchange = (e) => { state.paint.stencil = e.target.value; };
+  document.getElementById('slStencilSize').oninput = (e) => { state.paint.stencilSize = +e.target.value; };
+  document.getElementById('slStencilSpacing').oninput = (e) => { state.paint.stencilSpacing = +e.target.value; };
+  document.getElementById('btnStencilInvert').onclick = (e) => {
+    state.paint.stencilInvert = !state.paint.stencilInvert;
+    e.currentTarget.textContent = `Inv: ${state.paint.stencilInvert ? 'ON' : 'OFF'}`;
+    e.currentTarget.classList.toggle('active', state.paint.stencilInvert);
+  };
+  document.getElementById('btnInvertLayer').onclick = () => {
+    const p = ensurePaintCanvas(true), ly = p.layers[p.activeLayerIdx];
+    if (!ly) return;
+    const img = ly.ctx.getImageData(0, 0, p.res, p.res), d = img.data;
+    for (let i = 0; i < d.length; i += 4) { if (d[i + 3] > 0) { d[i] = 255 - d[i]; d[i + 1] = 255 - d[i + 1]; d[i + 2] = 255 - d[i + 2]; } }
+    ly.ctx.putImageData(img, 0, 0);
+    compositePaintLayers(); render2DUV();
+    showToast(`Inverted colors on ${ly.name}`);
+  };
   document.getElementById('selPaintLayer').onchange = (e) => { state.paint.activeLayerIdx = Math.max(0, Math.min(state.paint.layers.length - 1, +e.target.value)); syncPaintLayerUI(); };
   document.getElementById('selLayerBlend').onchange = (e) => {
     const ly = state.paint.layers[state.paint.activeLayerIdx];
