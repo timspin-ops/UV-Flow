@@ -1,5 +1,5 @@
-const CACHE = 'quadwrap-v3';
-const ASSETS = ['./', './index.html', './manifest.json', './icon.svg'];
+const CACHE = 'quadwrap-v5';
+const ASSETS = ['./', './index.html', './default_model.js', './manifest.json', './icon.svg'];
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(ASSETS)));

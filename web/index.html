@@ -434,6 +434,12 @@
           </div>
         </div>
         <button id="btnTouchMod" style="position:absolute;left:10px;bottom:52px;z-index:6;padding:8px 12px;border-radius:999px;font-size:11px;font-weight:700;background:rgba(15,23,42,0.88);border:1px solid rgba(56,189,248,0.45);color:#e2e8f0;touch-action:none;" data-help="iPad Touch Modifier: hold with your thumb to temporarily Orbit while painting or seaming!">Hold: Orbit</button>
+        <div id="nodeEditBar" class="panel" style="display:none;position:absolute;bottom:52px;left:50%;transform:translateX(-50%);z-index:7;padding:6px 10px;gap:7px;align-items:center;flex-wrap:wrap;background:rgba(15,23,42,0.95);border-color:rgba(56,189,248,0.5);font-size:11px;border-radius:999px;">
+          <span id="nodeTargetLbl" style="color:#e2e8f0;font-weight:600;">Slide finger on model to aim</span>
+          <button id="btnNodeConfirm" class="primary" disabled style="padding:4px 10px;border-radius:999px;font-size:11px;">Confirm</button>
+          <button id="btnNodeAutoRelease" style="padding:4px 8px;border-radius:999px;font-size:10.5px;">Auto on Release: OFF</button>
+          <button id="btnNodeCancel" style="padding:4px 7px;border-radius:999px;font-size:10.5px;">&times;</button>
+        </div>
         <div class="vp-morph-bar">
           <button id="btnAnimUnwrap" class="primary" style="padding:4px 9px;" data-help="Smoothly animates the 3D dinosaur peeling open into the flat 2D UV map (and wrapping back)!">&#9654; Animate Unwrap</button>
           <span style="color:var(--muted);">Wrap</span>
@@ -646,11 +652,12 @@
 <input type="file" id="filePhotoCam" accept="image/*" capture="environment" style="display:none" />
 <input type="file" id="filePhotoMulti" accept="image/*" multiple style="display:none" />
 
+<script src="./default_model.js"></script>
 <script>
 (() => {
   'use strict';
   if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
-    navigator.serviceWorker.register('./sw.js?v=3').then((reg) => reg.update()).catch(() => {});
+    navigator.serviceWorker.register('./sw.js?v=5').then((reg) => reg.update()).catch(() => {});
     let swRefreshed = false;
     navigator.serviceWorker.addEventListener('controllerchange', () => {
       if (!swRefreshed) { swRefreshed = true; location.reload(); }
@@ -3137,7 +3144,38 @@
       }
       return { name: `${chosen.name} (${islands.length} pcs)`, seams: seamSet };
     }
-    return detectTubeLimbsAndSeams(mesh, topo, maxPieces, variantIdx);
+    const res = detectTubeLimbsAndSeams(mesh, topo, maxPieces, variantIdx);
+    // Guarantee every closed sub-component (multi-part OBJ/GLB) gets an opening meridian slit for 0-foldover disk unwrap!
+    const initIsls = extractIslands(mesh, topo, res.seams);
+    for (const isl of initIsls) {
+      let hasBoundary = false;
+      const compVerts = new Set();
+      for (const ti of isl.triIndices) {
+        const [a, b, c] = mesh.triangles[ti];
+        compVerts.add(a); compVerts.add(b); compVerts.add(c);
+        for (const ek of [edgeKey(a, b), edgeKey(b, c), edgeKey(c, a)]) {
+          if (res.seams.has(ek) || (topo.e2t.get(ek)?.length || 0) < 2) { hasBoundary = true; break; }
+        }
+        if (hasBoundary) break;
+      }
+      if (hasBoundary || compVerts.size < 4) continue;
+      // Pick two opposing extremes along the component's longest axis and cut a clean slit between them
+      const vertsArr = [...compVerts];
+      let lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity];
+      for (const vi of vertsArr) { const p = mesh.positions[vi]; for (let k = 0; k < 3; k++) { lo[k] = Math.min(lo[k], p[k]); hi[k] = Math.max(hi[k], p[k]); } }
+      const spans = [hi[0] - lo[0], hi[1] - lo[1], hi[2] - lo[2]];
+      const axis = spans[0] >= spans[1] && spans[0] >= spans[2] ? 0 : (spans[1] >= spans[2] ? 1 : 2);
+      let vMin = vertsArr[0], vMax = vertsArr[0];
+      for (const vi of vertsArr) {
+        if (mesh.positions[vi][axis] < mesh.positions[vMin][axis]) vMin = vi;
+        if (mesh.positions[vi][axis] > mesh.positions[vMax][axis]) vMax = vi;
+      }
+      if (vMin !== vMax) {
+        const slit = shortestEdgePath(mesh, topo, vMin, vMax, false);
+        for (const ek of slit) res.seams.add(ek);
+      }
+    }
+    return res;
   }
 
   function suggestNextSeamCut(mesh, topo, distReport) {
@@ -3315,6 +3353,7 @@
       _stencilCacheKey: '', _stencilCanvas: null, _texCacheKey: '', _texCanvas: null, _dabCanvas: null
     },
     touchModHeld: false,
+    nodeTarget: null, nodeAutoRelease: false,
     photoCfg: { sens: 48, trimPct: 0, gridRes: 44 },
     loopAngleOffset: 0, loopAnchor: null, loopAimArrow: null, shiftHeld: false, lastCursor: null,
     moveSeamChain: [], moveSeamHover: [],
@@ -4413,6 +4452,15 @@
       if (ptBtn) ptBtn.style.display = isPaint ? 'inline-block' : 'none';
       if (pb) pb.style.display = 'none'; // Keep 3D model unobstructed; tap Paint Options ▾ to open!
       if (isPaint) { ensurePaintCanvas(true); syncPaintOptionsToggleLabel(); }
+      const isNodeTool = t.id === 'addVert' || t.id === 'removeVert';
+      state.nodeTarget = null;
+      const nb = document.getElementById('nodeEditBar');
+      if (nb) nb.style.display = isNodeTool ? 'flex' : 'none';
+      if (isNodeTool) {
+        const ovW = document.getElementById('ovWire');
+        if (ovW && !ovW.checked) ovW.checked = true;
+        if (typeof updateNodeEditUI === 'function') updateNodeEditUI();
+      }
       state.hoverEdges = []; uploadLineBuffers(); setExplain(t.name, t.help);
     };
     toolBox.appendChild(b);
@@ -5900,6 +5948,127 @@
     if (state.tool.id === 'pencil' && state.liveStrokeEdges.length === 0) state.activeSeamVerts = [];
   };
 
+  // ===== Touch-Friendly Node Aiming & Confirmation (Zero Hover Required!) =====
+  function pickNearestVertexScreen(clientX, clientY, maxPx = 48) {
+    if (!state.mesh) return null;
+    const rect = canvas.getBoundingClientRect();
+    const sx = clientX - rect.left, sy = clientY - rect.top;
+    const { mvp } = getMats();
+    let bestV = -1, bestD = maxPx, bestScr = null;
+    for (let vi = 0; vi < state.mesh.positions.length; vi++) {
+      const p = projectPoint3D(state.mesh.positions[vi], mvp, rect);
+      if (!p) continue;
+      const d = Math.hypot(p[0] - sx, p[1] - sy);
+      if (d < bestD) { bestD = d; bestV = vi; bestScr = p; }
+    }
+    return bestV >= 0 ? { vertexIdx: bestV, pos3D: state.mesh.positions[bestV], screen: bestScr } : null;
+  }
+
+  function drawNodeTargetOverlay(target) {
+    const rect = canvas.getBoundingClientRect(), dpr = Math.min(2, window.devicePixelRatio || 1);
+    const w = Math.max(10, Math.floor(rect.width * dpr)), h = Math.max(10, Math.floor(rect.height * dpr));
+    if (lassoCanvas.width !== w || lassoCanvas.height !== h) { lassoCanvas.width = w; lassoCanvas.height = h; }
+    lassoCtx.clearRect(0, 0, w, h);
+    if (!target || !state.mesh) return;
+    const { mvp } = getMats();
+    const tScr = projectPoint3D(target.pos3D, mvp, rect);
+    if (!tScr) return;
+    lassoCtx.save();
+    lassoCtx.scale(dpr, dpr);
+    const isRemove = state.tool.id === 'removeVert';
+    const accent = isRemove ? '#fb7185' : '#22d3ee';
+
+    // Show nearby mesh vertex dots within 95px so iPad users can clearly see nodes without hover!
+    for (let vi = 0; vi < state.mesh.positions.length; vi++) {
+      const p = projectPoint3D(state.mesh.positions[vi], mvp, rect);
+      if (!p) continue;
+      const d = Math.hypot(p[0] - tScr[0], p[1] - tScr[1]);
+      if (d > 95) continue;
+      lassoCtx.fillStyle = (isRemove && vi === target.vertexIdx) ? '#fb7185' : 'rgba(226,232,240,0.75)';
+      lassoCtx.beginPath(); lassoCtx.arc(p[0], p[1], (isRemove && vi === target.vertexIdx) ? 5.5 : 2.6, 0, Math.PI * 2); lassoCtx.fill();
+    }
+
+    // Crisp outer target ring + crosshair
+    lassoCtx.strokeStyle = accent; lassoCtx.lineWidth = 2.5;
+    lassoCtx.beginPath(); lassoCtx.arc(tScr[0], tScr[1], 14, 0, Math.PI * 2); lassoCtx.stroke();
+    lassoCtx.beginPath();
+    lassoCtx.moveTo(tScr[0] - 20, tScr[1]); lassoCtx.lineTo(tScr[0] - 8, tScr[1]);
+    lassoCtx.moveTo(tScr[0] + 8, tScr[1]); lassoCtx.lineTo(tScr[0] + 20, tScr[1]);
+    lassoCtx.moveTo(tScr[0], tScr[1] - 20); lassoCtx.lineTo(tScr[0], tScr[1] - 8);
+    lassoCtx.moveTo(tScr[0], tScr[1] + 8); lassoCtx.lineTo(tScr[0], tScr[1] + 20);
+    lassoCtx.stroke();
+    lassoCtx.restore();
+  }
+
+  function updateNodeEditUI() {
+    const lbl = document.getElementById('nodeTargetLbl'), btn = document.getElementById('btnNodeConfirm');
+    if (!lbl || !btn) return;
+    if (!state.nodeTarget) {
+      lbl.textContent = state.tool.id === 'removeVert' ? 'Drag finger to pick node' : 'Drag finger to place node';
+      btn.disabled = true;
+      btn.textContent = state.tool.id === 'removeVert' ? '✕ Delete Node' : '+ Add Node';
+    } else if (state.tool.id === 'removeVert') {
+      lbl.textContent = `Node #${state.nodeTarget.vertexIdx} targeted`;
+      btn.disabled = false;
+      btn.textContent = `✕ Delete #${state.nodeTarget.vertexIdx}`;
+    } else {
+      lbl.textContent = `Face #${state.nodeTarget.triIdx + 1} targeted`;
+      btn.disabled = false;
+      btn.textContent = '+ Add Node Here';
+    }
+  }
+
+  function aimNodeAtClient(clientX, clientY, isTouch) {
+    const aimY = isTouch ? (clientY - 28) : clientY; // Offset above fingertip on iPad so finger never blocks target!
+    const hit = raycast3D(clientX, aimY);
+    if (state.tool.id === 'removeVert') {
+      const snap = pickNearestVertexScreen(clientX, aimY, isTouch ? 54 : 36);
+      const vIdx = snap ? snap.vertexIdx : (hit ? hit.vertexIdx : null);
+      if (vIdx != null) {
+        state.nodeTarget = { vertexIdx: vIdx, pos3D: [...state.mesh.positions[vIdx]], triIdx: hit ? hit.triIdx : -1 };
+        const nbs = state.topo && state.topo.v2v ? [...state.topo.v2v[vIdx]] : [];
+        state.hoverEdges = nbs.map((nb) => edgeKey(vIdx, nb));
+        drawNodeTargetOverlay(state.nodeTarget);
+        uploadLineBuffers();
+        updateNodeEditUI();
+      }
+    } else if (state.tool.id === 'addVert' && hit) {
+      state.nodeTarget = { triIdx: hit.triIdx, pos3D: [...hit.pos3D], vertexIdx: hit.vertexIdx };
+      const [a, b, c] = state.mesh.triangles[hit.triIdx];
+      state.hoverEdges = [edgeKey(a, b), edgeKey(b, c), edgeKey(c, a)];
+      drawNodeTargetOverlay(state.nodeTarget);
+      uploadLineBuffers();
+      updateNodeEditUI();
+    }
+  }
+
+  function commitNodeTarget() {
+    if (!state.nodeTarget || !state.mesh) return;
+    if (state.tool.id === 'addVert') {
+      const updated = addVertexAtTriangle(state.mesh, state.nodeTarget.triIdx, state.nodeTarget.pos3D);
+      if (updated) applyMeshRefinement(updated, 'Added vertex node', true);
+    } else if (state.tool.id === 'removeVert') {
+      const updated = removeVertexSafe(state.mesh, state.nodeTarget.vertexIdx);
+      if (updated) applyMeshRefinement(updated, 'Removed vertex node', true);
+      else showToast('Cannot remove boundary or non-manifold corner node safely.');
+    }
+    state.nodeTarget = null;
+    state.hoverEdges = [];
+    drawLassoOverlay([]);
+    uploadLineBuffers();
+    updateNodeEditUI();
+  }
+
+  document.getElementById('btnNodeConfirm').onclick = commitNodeTarget;
+  document.getElementById('btnNodeAutoRelease').onclick = (e) => {
+    state.nodeAutoRelease = !state.nodeAutoRelease;
+    e.currentTarget.textContent = `Auto on Release: ${state.nodeAutoRelease ? 'ON' : 'OFF'}`;
+    e.currentTarget.classList.toggle('active', state.nodeAutoRelease);
+  };
+  document.getElementById('btnNodeCancel').onclick = () => {
+    state.nodeTarget = null; state.hoverEdges = []; drawLassoOverlay([]); uploadLineBuffers(); updateNodeEditUI();
+  };
+
   canvas.addEventListener('pointerdown', (e) => {
     const nowMs = performance.now();
     // Prune stale iPad Safari pointers (or clear palm/finger when Apple Pencil touches down)
@@ -5953,16 +6122,8 @@
       return;
     }
 
-    if (state.tool.id === 'addVert' && hit) {
-      const updated = addVertexAtTriangle(state.mesh, hit.triIdx, hit.pos3D);
-      if (updated) applyMeshRefinement(updated, 'Added vertex node', true);
-      return;
-    }
-
-    if (state.tool.id === 'removeVert' && hit && hit.vertexIdx != null) {
-      const updated = removeVertexSafe(state.mesh, hit.vertexIdx);
-      if (updated) applyMeshRefinement(updated, 'Removed vertex node', true);
-      else showToast('Cannot remove boundary or non-manifold corner node safely.');
+    if (state.tool.id === 'addVert' || state.tool.id === 'removeVert') {
+      aimNodeAtClient(e.clientX, e.clientY, e.pointerType === 'touch');
       return;
     }
 
@@ -6120,6 +6281,11 @@
       return;
     }
 
+    if (state.tool.id === 'addVert' || state.tool.id === 'removeVert') {
+      aimNodeAtClient(e.clientX, e.clientY, e.pointerType === 'touch');
+      return;
+    }
+
     if (state.tool.id === 'paint' || state.tool.id === 'paintErase') {
       const hit = raycast3D(e.clientX, e.clientY);
       if (hit) {
@@ -6155,6 +6321,11 @@
       twoFingerGesture = false; lastTwoMid = null; lastPinch = 0;
       touchAimingLoop = false; activeMoveChain = null; moveSeamDirty = false;
       lassoMode = null; lassoPts = []; drawLassoOverlay([]);
+      return;
+    }
+
+    if ((state.tool.id === 'addVert' || state.tool.id === 'removeVert') && state.nodeTarget) {
+      if (state.nodeAutoRelease) commitNodeTarget();
       return;
     }
 
@@ -6330,9 +6501,31 @@
     requestAnimationFrame(render);
   }
 
+  async function loadDefaultProject27() {
+    let objText = null;
+    if (location.protocol.startsWith('http')) {
+      try {
+        const res = await fetch('../docs/Project%2027.obj');
+        if (res.ok) objText = await res.text();
+      } catch (_) {}
+    }
+    if (!objText && typeof window.DEFAULT_PROJECT_27_OBJ === 'string') {
+      objText = window.DEFAULT_PROJECT_27_OBJ;
+    }
+    if (objText) {
+      try {
+        loadAndSolveMesh(parseOBJ(objText, 'Project 27'), true);
+        return;
+      } catch (err) {
+        console.warn('Failed to parse Project 27.obj:', err);
+      }
+    }
+    loadAndSolveMesh(buildDemoDinosaur(), true);
+  }
+
   window.addEventListener('resize', () => render2DUV());
   setWizardStep(2);
-  loadAndSolveMesh(buildDemoDinosaur());
+  loadDefaultProject27();
   requestAnimationFrame(render);
 })();
 </script>
