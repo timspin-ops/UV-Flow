@@ -396,6 +396,18 @@
               <input id="slSliceRoll" type="range" min="-90" max="90" step="1" value="0" />
             </div>
           </div>
+          <div style="display:grid;grid-template-columns:1fr 1fr auto;gap:5px;align-items:end;">
+            <div class="slider-row">
+              <div class="slider-head"><span>Sheet W</span><span id="lblSliceW">115%</span></div>
+              <input id="slSliceW" type="range" min="10" max="220" step="2" value="115" />
+            </div>
+            <div class="slider-row">
+              <div class="slider-head"><span>Sheet H</span><span id="lblSliceH">115%</span></div>
+              <input id="slSliceH" type="range" min="10" max="220" step="2" value="115" />
+            </div>
+            <button id="btnSliceResetSize" title="Reset sheet to full model size" style="padding:4px 7px;font-size:10px;">Full</button>
+          </div>
+          <div style="font-size:10px;color:#94a3b8;line-height:1.3;">Tip: Drag the <b>4 teal corners</b> in 3D to resize for small areas (e.g. 1 leg), or drag <b>✥</b> to move!</div>
           <label class="toggle" style="font-size:11px;padding:3px 6px;border-radius:7px;background:rgba(45,212,191,0.1);border:1px solid rgba(45,212,191,0.3);" data-help="Snaps the cut line onto existing vertices/nodes and hugs natural bends/creases (e.g. where a leg meets a body)!">
             <span>Auto Node / Bend Snap</span>
             <input type="checkbox" id="chkSliceCreaseSnap" checked />
@@ -723,7 +735,7 @@
 (() => {
   'use strict';
   if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
-    navigator.serviceWorker.register('./sw.js?v=6').then((reg) => reg.update()).catch(() => {});
+    navigator.serviceWorker.register('./sw.js?v=8').then((reg) => reg.update()).catch(() => {});
     let swRefreshed = false;
     navigator.serviceWorker.addEventListener('controllerchange', () => {
       if (!swRefreshed) { swRefreshed = true; location.reload(); }
@@ -1432,10 +1444,17 @@
     }
   }
 
+  function pointInSheetBounds(p, planePoint, sb) {
+    if (!sb) return true;
+    const dp = sub3(p, planePoint);
+    return Math.abs(dot3(dp, sb.pU)) <= sb.halfU && Math.abs(dot3(dp, sb.pV)) <= sb.halfV;
+  }
+
   function computePlaneCutPreview(mesh, planePoint, planeNormal, options = {}) {
     if (!mesh || !mesh.triangles.length) return { segments: [], cutEdges: [], triSide: null, mode: 'plane', hitCount: 0 };
     const nP = norm3(planeNormal);
     const snapToCrease = Boolean(options.snapToCrease);
+    const sb = options.sheetBounds || null;
     const partFilter = (options.partFilter !== undefined && options.partFilter !== null && options.partFilter >= 0) ? options.partFilter : -1;
     const partIDs = mesh.partIDs;
     const d = mesh.positions.map((p) => dot3(sub3(p, planePoint), nP));
@@ -1455,7 +1474,10 @@
             pts.push(add3(mesh.positions[a], scale3(sub3(mesh.positions[b], mesh.positions[a]), t)));
           }
         }
-        if (pts.length >= 2) segments.push([pts[0], pts[1]]);
+        if (pts.length >= 2) {
+          const mid = scale3(add3(pts[0], pts[1]), 0.5);
+          if (pointInSheetBounds(mid, planePoint, sb)) segments.push([pts[0], pts[1]]);
+        }
       }
       return { segments, cutEdges: [], triSide: null, mode: 'plane', hitCount: segments.length };
     }
@@ -1488,7 +1510,6 @@
     const bounds = getMeshBounds(mesh);
     const band = Math.max(avgEdge * 3.2, bounds.radius * 0.14);
 
-    // Compute dihedral bend score per edge (0 = flat, 1..2 = sharp fold/crease like limb-to-body junction)
     const edgeBend = new Map();
     for (const [ek, ts] of edgeTris.entries()) {
       if (ts.length === 2) {
@@ -1502,7 +1523,6 @@
     const side = new Int8Array(vc);
     for (let vi = 0; vi < vc; vi++) side[vi] = d[vi] >= 0 ? 1 : -1;
 
-    // Crease-weighted boundary relaxation within band around the 2D paper plane
     const edgeCutCost = (u, v) => {
       const bend = edgeBend.get(edgeKey(u, v)) || 0;
       const midDist = Math.abs(0.5 * (d[u] + d[v]));
@@ -1511,19 +1531,19 @@
     for (let iter = 0; iter < 5; iter++) {
       for (let vi = 0; vi < vc; vi++) {
         if (Math.abs(d[vi]) > band || adj[vi].size < 2) continue;
+        if (sb && !pointInSheetBounds(mesh.positions[vi], planePoint, sb)) continue;
         let costPos = 0, costNeg = 0, hasPosNb = false, hasNegNb = false;
         for (const nb of adj[vi]) {
           const c = edgeCutCost(vi, nb);
           if (side[nb] > 0) { hasPosNb = true; costNeg += c; }
           else { hasNegNb = true; costPos += c; }
         }
-        if (!hasPosNb || !hasNegNb) continue; // only relax vertices on the active cut front
+        if (!hasPosNb || !hasNegNb) continue;
         const planeBias = (d[vi] / Math.max(1e-5, band)) * 0.35;
         side[vi] = (costPos - planeBias) <= (costNeg + planeBias) ? 1 : -1;
       }
     }
 
-    // Assign each triangle to majority vertex side so the cut follows 100% existing mesh edges/nodes
     const triSide = new Int8Array(tc);
     for (let ti = 0; ti < tc; ti++) {
       if (partFilter >= 0 && partIDs && partIDs[ti] !== partFilter) { triSide[ti] = 0; continue; }
@@ -1531,7 +1551,6 @@
       const sum = side[a] + side[b] + side[c];
       triSide[ti] = sum > 0 ? 1 : (sum < 0 ? -1 : ((d[a] + d[b] + d[c]) >= 0 ? 1 : -1));
     }
-    // Smooth out isolated single-triangle teeth along the cut
     for (let pass = 0; pass < 2; pass++) {
       for (let ti = 0; ti < tc; ti++) {
         const s = triSide[ti]; if (!s) continue;
@@ -1552,8 +1571,11 @@
     for (const [ek, ts] of edgeTris.entries()) {
       if (ts.length === 2 && triSide[ts[0]] !== 0 && triSide[ts[1]] !== 0 && triSide[ts[0]] !== triSide[ts[1]]) {
         const [u, v] = parseEdge(ek);
-        cutEdges.push(ek);
-        segments.push([mesh.positions[u], mesh.positions[v]]);
+        const mid = scale3(add3(mesh.positions[u], mesh.positions[v]), 0.5);
+        if (pointInSheetBounds(mid, planePoint, sb)) {
+          cutEdges.push(ek);
+          segments.push([mesh.positions[u], mesh.positions[v]]);
+        }
       }
     }
     return { segments, cutEdges, triSide, mode: 'crease', hitCount: cutEdges.length };
@@ -1563,26 +1585,64 @@
     if (!mesh || !mesh.triangles.length) return null;
     const nP = norm3(planeNormal);
     const snapToCrease = Boolean(options.snapToCrease);
+    const sb = options.sheetBounds || null;
 
-    if (snapToCrease) {
-      const preview = computePlaneCutPreview(mesh, planePoint, nP, { snapToCrease: true });
-      if (!preview.cutEdges.length || !preview.triSide) return null;
-      const buildHalf = (targetSign, capNormalHint) => {
-        const newPos = [], vMap = new Map(), newTris = [];
+    // Helper: flood-fill triangle list without crossing barrier edges, then partition into +n and -n halves
+    const partitionAndCap = (allPos, allTris, triHintSide, barrierEdgeSet) => {
+      const tc = allTris.length;
+      const e2t = new Map();
+      for (let ti = 0; ti < tc; ti++) {
+        const [a, b, c] = allTris[ti];
+        for (const ek of [edgeKey(a, b), edgeKey(b, c), edgeKey(c, a)]) {
+          if (!e2t.has(ek)) e2t.set(ek, [ti]); else e2t.get(ek).push(ti);
+        }
+      }
+      const vis = new Uint8Array(tc);
+      const comps = [];
+      for (let ti = 0; ti < tc; ti++) {
+        if (vis[ti]) continue;
+        const q = [ti]; vis[ti] = 1;
+        const tris = [];
+        let hintSum = 0, hintCnt = 0;
+        while (q.length) {
+          const cur = q.pop();
+          tris.push(cur);
+          const h = triHintSide[cur];
+          if (h !== 0) { hintSum += h; hintCnt++; }
+          const [a, b, c] = allTris[cur];
+          for (const ek of [edgeKey(a, b), edgeKey(b, c), edgeKey(c, a)]) {
+            if (barrierEdgeSet.has(ek)) continue;
+            const nbs = e2t.get(ek);
+            if (!nbs) continue;
+            for (const nb of nbs) if (!vis[nb]) { vis[nb] = 1; q.push(nb); }
+          }
+        }
+        comps.push({ tris, side: hintCnt > 0 ? (hintSum >= 0 ? 1 : -1) : -1 });
+      }
+      if (comps.length < 2) return null;
+      let hasPos = comps.some((c) => c.side > 0), hasNeg = comps.some((c) => c.side < 0);
+      if (!hasPos || !hasNeg) {
+        // Put smallest detached component on +1 side and rest on -1 side
+        comps.sort((a, b) => a.tris.length - b.tris.length);
+        comps[0].side = 1;
+        for (let i = 1; i < comps.length; i++) comps[i].side = -1;
+      }
+      const buildSide = (targetSign, capNormalHint) => {
+        const newPos = [], vMap = new Map(), newTris = [], dirEdges = new Set();
         const mapV = (vi) => {
           if (vMap.has(vi)) return vMap.get(vi);
-          const id = newPos.length; newPos.push([...mesh.positions[vi]]); vMap.set(vi, id); return id;
+          const id = newPos.length; newPos.push([...allPos[vi]]); vMap.set(vi, id); return id;
         };
-        const dirEdges = new Set();
-        for (let ti = 0; ti < mesh.triangles.length; ti++) {
-          if (preview.triSide[ti] !== targetSign) continue;
-          const [a, b, c] = mesh.triangles[ti];
-          const na = mapV(a), nb = mapV(b), nc = mapV(c);
-          newTris.push([na, nb, nc]);
-          dirEdges.add(`${na}:${nb}`); dirEdges.add(`${nb}:${nc}`); dirEdges.add(`${nc}:${na}`);
+        for (const comp of comps) {
+          if (comp.side !== targetSign) continue;
+          for (const ti of comp.tris) {
+            const [a, b, c] = allTris[ti];
+            const na = mapV(a), nb = mapV(b), nc = mapV(c);
+            newTris.push([na, nb, nc]);
+            dirEdges.add(`${na}:${nb}`); dirEdges.add(`${nb}:${nc}`); dirEdges.add(`${nc}:${na}`);
+          }
         }
         if (newTris.length < 3) return null;
-        // Any directed edge (u->v) whose reverse (v->u) is missing is an open cut boundary; cap edge needs (v->u)
         const capEdges = [];
         for (const key of dirEdges) {
           const [u, v] = key.split(':').map(Number);
@@ -1591,58 +1651,91 @@
         capOpenBoundaryEdges(newPos, newTris, capEdges, capNormalHint);
         return createMesh(mesh.name, newPos, newTris, []);
       };
-      const posMesh = buildHalf(1, scale3(nP, -1));
-      const negMesh = buildHalf(-1, nP);
+      const posMesh = buildSide(1, scale3(nP, -1));
+      const negMesh = buildSide(-1, nP);
       if (!posMesh || !negMesh) return null;
-      return { posMesh, negMesh, normal: nP, point: [...planePoint], mode: 'crease' };
+      return { posMesh, negMesh, normal: nP, point: [...planePoint], mode: snapToCrease ? 'crease' : 'plane' };
+    };
+
+    if (snapToCrease) {
+      const preview = computePlaneCutPreview(mesh, planePoint, nP, { snapToCrease: true, sheetBounds: sb });
+      if (!preview.cutEdges.length || !preview.triSide) return null;
+      const barrierSet = new Set(preview.cutEdges);
+      const triHint = new Int8Array(mesh.triangles.length);
+      for (let ti = 0; ti < mesh.triangles.length; ti++) {
+        const [a, b, c] = mesh.triangles[ti];
+        const touchesCut = barrierSet.has(edgeKey(a, b)) || barrierSet.has(edgeKey(b, c)) || barrierSet.has(edgeKey(c, a));
+        if (touchesCut) triHint[ti] = preview.triSide[ti];
+      }
+      return partitionAndCap(mesh.positions, mesh.triangles, triHint, barrierSet);
     }
 
-    // Exact flat-plane dual split with watertight healing on BOTH sides
+    // Exact flat-plane localized dual split: only splits triangles inside the finite paper sheet!
     const d = mesh.positions.map((p) => {
       const sd = dot3(sub3(p, planePoint), nP);
       return Math.abs(sd) < 1e-6 ? (sd >= 0 ? 1e-6 : -1e-6) : sd;
     });
-    const buildExactHalf = (keepPositive) => {
-      const newPos = [], keptMap = new Map(), cutMap = new Map();
-      const keepVert = (vi) => {
-        if (keptMap.has(vi)) return keptMap.get(vi);
-        const id = newPos.length; newPos.push([...mesh.positions[vi]]); keptMap.set(vi, id); return id;
-      };
-      const cutVert = (a, b) => {
-        const ek = edgeKey(a, b);
-        if (cutMap.has(ek)) return cutMap.get(ek);
-        const t = d[a] / (d[a] - d[b]);
-        const id = newPos.length;
-        newPos.push(add3(mesh.positions[a], scale3(sub3(mesh.positions[b], mesh.positions[a]), t)));
-        cutMap.set(ek, id); return id;
-      };
-      const newTris = [], capEdges = [];
-      for (const [i0, i1, i2] of mesh.triangles) {
-        const verts = [i0, i1, i2];
-        const k = [keepPositive ? d[i0] > 0 : d[i0] < 0, keepPositive ? d[i1] > 0 : d[i1] < 0, keepPositive ? d[i2] > 0 : d[i2] < 0];
-        const kc = (k[0] ? 1 : 0) + (k[1] ? 1 : 0) + (k[2] ? 1 : 0);
-        if (kc === 0) continue;
-        if (kc === 3) { newTris.push([keepVert(i0), keepVert(i1), keepVert(i2)]); continue; }
-        const rot = k[0] && !k[2] ? 0 : (k[1] && !k[0] ? 1 : 2);
-        const A = verts[rot], B = verts[(rot + 1) % 3], C = verts[(rot + 2) % 3];
-        if (kc === 1) {
-          const cAB = cutVert(A, B), cCA = cutVert(C, A);
-          newTris.push([keepVert(A), cAB, cCA]);
-          capEdges.push([cCA, cAB]);
-        } else {
-          const cBC = cutVert(B, C), cCA = cutVert(C, A);
-          newTris.push([keepVert(A), keepVert(B), cBC], [keepVert(A), cBC, cCA]);
-          capEdges.push([cCA, cBC]);
+    const allPos = mesh.positions.map((p) => [...p]);
+    const cutMap = new Map();
+    const cutVert = (a, b) => {
+      const ek = edgeKey(a, b);
+      if (cutMap.has(ek)) return cutMap.get(ek);
+      const t = d[a] / (d[a] - d[b]);
+      const id = allPos.length;
+      allPos.push(add3(mesh.positions[a], scale3(sub3(mesh.positions[b], mesh.positions[a]), t)));
+      cutMap.set(ek, id); return id;
+    };
+
+    // Determine which straddling triangles lie inside the finite sheet bounds
+    const splitFlag = new Uint8Array(mesh.triangles.length);
+    let anySplit = false;
+    for (let ti = 0; ti < mesh.triangles.length; ti++) {
+      const [i0, i1, i2] = mesh.triangles[ti];
+      const posC = (d[i0] > 0 ? 1 : 0) + (d[i1] > 0 ? 1 : 0) + (d[i2] > 0 ? 1 : 0);
+      if (posC === 0 || posC === 3) continue;
+      if (!sb) { splitFlag[ti] = 1; anySplit = true; continue; }
+      const verts = [i0, i1, i2], pts = [];
+      for (let k = 0; k < 3; k++) {
+        const a = verts[k], b = verts[(k + 1) % 3];
+        if ((d[a] > 0) !== (d[b] > 0)) {
+          const t = d[a] / (d[a] - d[b]);
+          pts.push(add3(mesh.positions[a], scale3(sub3(mesh.positions[b], mesh.positions[a]), t)));
         }
       }
-      if (newTris.length < 3 || !capEdges.length) return null;
-      capOpenBoundaryEdges(newPos, newTris, capEdges, keepPositive ? scale3(nP, -1) : nP);
-      return createMesh(mesh.name, newPos, newTris, []);
-    };
-    const posMesh = buildExactHalf(true);
-    const negMesh = buildExactHalf(false);
-    if (!posMesh || !negMesh) return null;
-    return { posMesh, negMesh, normal: nP, point: [...planePoint], mode: 'plane' };
+      if (pts.length >= 2 && pointInSheetBounds(scale3(add3(pts[0], pts[1]), 0.5), planePoint, sb)) {
+        splitFlag[ti] = 1; anySplit = true;
+      }
+    }
+    if (!anySplit) return null;
+
+    const allTris = [], triHint = [], barrierSet = new Set();
+    for (let ti = 0; ti < mesh.triangles.length; ti++) {
+      const [i0, i1, i2] = mesh.triangles[ti];
+      if (!splitFlag[ti]) {
+        allTris.push([i0, i1, i2]);
+        triHint.push(0);
+        continue;
+      }
+      const verts = [i0, i1, i2];
+      const kPos = [d[i0] > 0, d[i1] > 0, d[i2] > 0];
+      const kc = (kPos[0] ? 1 : 0) + (kPos[1] ? 1 : 0) + (kPos[2] ? 1 : 0);
+      const rot = kPos[0] && !kPos[2] ? 0 : (kPos[1] && !kPos[0] ? 1 : 2);
+      const A = verts[rot], B = verts[(rot + 1) % 3], C = verts[(rot + 2) % 3];
+      if (kc === 1) {
+        // A is +1, B & C are -1
+        const cAB = cutVert(A, B), cCA = cutVert(C, A);
+        allTris.push([A, cAB, cCA]); triHint.push(1);
+        allTris.push([cAB, B, C], [cAB, C, cCA]); triHint.push(-1, -1);
+        barrierSet.add(edgeKey(cAB, cCA));
+      } else {
+        // A & B are +1, C is -1
+        const cBC = cutVert(B, C), cCA = cutVert(C, A);
+        allTris.push([A, B, cBC], [A, cBC, cCA]); triHint.push(1, 1);
+        allTris.push([cBC, C, cCA]); triHint.push(-1);
+        barrierSet.add(edgeKey(cBC, cCA));
+      }
+    }
+    return partitionAndCap(allPos, allTris, triHint, barrierSet);
   }
 
   function combineAssemblyParts(parts, baseName) {
@@ -2552,7 +2645,7 @@
       const solveAxis = (rhs) => {
         const x = new Float64Array(freeN), rV = Float64Array.from(rhs), z = new Float64Array(freeN), p = new Float64Array(freeN), ap = new Float64Array(freeN);
         let rzOld = 0; for (let i=0;i<freeN;i++){ z[i]=diagInv[i]*rV[i]; p[i]=z[i]; rzOld+=rV[i]*z[i]; }
-        for (let it = 0; it < 280; it++) {
+        for (let it = 0; it < 900; it++) {
           if (rzOld < 1e-13) break;
           let pAp = 0; for (let r=0;r<freeN;r++){ let s=0; for(let idx=ptr[r];idx<ptr[r+1];idx++) s+=vals[idx]*p[cols[idx]]; ap[r]=s; pAp+=p[r]*s; }
           if (Math.abs(pAp) < 1e-18) break;
@@ -3540,6 +3633,43 @@
         for (const ek of slit) res.seams.add(ek);
       }
     }
+    // Starfish Limb-Relief Spanning Tree: unzip long uncut limbs/extremities (legs, arms, tail) without adding extra pieces!
+    const reliefIsls = extractIslands(mesh, topo, res.seams);
+    for (const isl of reliefIsls) {
+      if (isl.triIndices.length < 180) continue;
+      const islVerts = new Set(), islAdj = new Map(), seamVerts = new Set();
+      for (const ti of isl.triIndices) {
+        const [a, b, c] = mesh.triangles[ti];
+        for (const v of [a, b, c]) { islVerts.add(v); if (!islAdj.has(v)) islAdj.set(v, new Set()); }
+        for (const [u, v] of [[a, b], [b, c], [c, a]]) {
+          islAdj.get(u).add(v); islAdj.get(v).add(u);
+          const ek = edgeKey(u, v);
+          if (res.seams.has(ek) || (topo.e2t.get(ek)?.length || 0) < 2) { seamVerts.add(u); seamVerts.add(v); }
+        }
+      }
+      if (!seamVerts.size) continue;
+      for (let branch = 0; branch < 6; branch++) {
+        const dist = new Map(), prev = new Map(), q = [];
+        for (const sv of seamVerts) { dist.set(sv, 0); q.push(sv); }
+        let qi = 0, farV = -1, maxD = 0;
+        while (qi < q.length) {
+          const u = q[qi++], du = dist.get(u);
+          if (du > maxD) { maxD = du; farV = u; }
+          for (const nb of islAdj.get(u)) {
+            if (!dist.has(nb)) { dist.set(nb, du + 1); prev.set(nb, u); q.push(nb); }
+          }
+        }
+        if (farV < 0 || maxD < 9) break;
+        // Trace back from limb tip to existing seam tree (strictly cycle-free -> piece count unchanged!)
+        let cur = farV;
+        while (prev.has(cur) && !seamVerts.has(cur)) {
+          const p = prev.get(cur);
+          res.seams.add(edgeKey(cur, p));
+          seamVerts.add(cur);
+          cur = p;
+        }
+      }
+    }
     return res;
   }
 
@@ -3723,7 +3853,7 @@
     activeSeamVerts: [], liveStrokeEdges: [], hoverEdges: [], loopFlip: false, snapEnabled: true,
     showDiagrams: false, showSeamLinks: true, smartShapes: true,
     peakReliefPct: 0, showPeakContours: true,
-    slicePlane: { active: false, worldX: null, worldY: null, worldZ: null, yawDeg: 0, pitchDeg: 0, rollDeg: 0, flip: false, snapToCrease: true, mode: 'split', dragPlane: false },
+    slicePlane: { active: false, worldX: null, worldY: null, worldZ: null, yawDeg: 0, pitchDeg: 0, rollDeg: 0, sizeU: 1.15, sizeV: 1.15, flip: false, snapToCrease: true, mode: 'split', _screenHandles: [] },
     showAssemblyLabels: true,
     assembly: {
       originalMesh: null,
@@ -3834,7 +3964,7 @@
           nextParts.push(p);
           continue;
         }
-        const res = splitMeshByPlane(p.mesh, sl.point, sl.normal, { snapToCrease: sl.snapToCrease });
+        const res = splitMeshByPlane(p.mesh, sl.point, sl.normal, { snapToCrease: sl.snapToCrease, sheetBounds: sl.sheetBounds || null });
         if (res) {
           didSplit = true;
           const chainPos = [...p.sliceChain, { sliceId: sl.id, dir: 1, normal: res.normal, sepDist: sl.sepDist }];
@@ -3878,13 +4008,12 @@
     return true;
   }
 
-  function applyPaperSlice(planePoint, planeNormal, snapToCrease = true) {
+  function applyPaperSlice(planePoint, planeNormal, snapToCrease = true, sheetBounds = null) {
     if (!state.mesh) return false;
     if (!state.assembly.originalMesh) initAssembly(state.mesh);
     const b = getMeshBounds(state.mesh);
     const sepDist = Math.max(0.08, b.radius * 0.16);
     const slId = state.assembly.nextSliceNum++;
-    // Convert planePoint from currently-exploded visual space back to base space if focusing a shifted part
     let basePoint = [...planePoint];
     if (state.assembly.focusPartId >= 0) {
       const fp = state.assembly.parts[state.assembly.focusPartId];
@@ -3899,6 +4028,7 @@
       point: basePoint,
       normal: norm3(planeNormal),
       snapToCrease: Boolean(snapToCrease),
+      sheetBounds: sheetBounds ? { pU: [...sheetBounds.pU], pV: [...sheetBounds.pV], halfU: sheetBounds.halfU, halfV: sheetBounds.halfV } : null,
       targetPartId: state.assembly.focusPartId,
       sepDist,
       curSep: 0,
@@ -3911,7 +4041,7 @@
     recomputeAssemblyFromSlices(slId);
     if (state.assembly.parts.length <= prevCount) {
       state.assembly.slices = state.assembly.slices.filter((s) => s.id !== slId);
-      showToast('Sheet did not bisect the model — move or rotate the sheet so the cut line crosses the mesh.');
+      showToast('Sheet did not cut all the way through a part — drag a corner handle wider or move the sheet.');
       return false;
     }
     showToast(`Sliced (${newSlice.label}) into ${state.assembly.parts.length} healed parts${snapToCrease ? ' (Crease-Snapped)' : ''}!`);
@@ -4004,7 +4134,19 @@
     n = [n[0], n[1] * Math.cos(rx) - n[2] * Math.sin(rx), n[1] * Math.sin(rx) + n[2] * Math.cos(rx)];
     n = [n[0] * Math.cos(ry) + n[2] * Math.sin(ry), n[1], -n[0] * Math.sin(ry) + n[2] * Math.cos(ry)];
     if (sp.flip) n = scale3(n, -1);
-    return { point, normal: norm3(n), radius: Math.max(b.radius, 0.35) };
+    const normal = norm3(n);
+    const ref = Math.abs(normal[1]) < 0.9 ? [0, 1, 0] : [1, 0, 0];
+    const pU = norm3(cross3(ref, normal)), pV = norm3(cross3(normal, pU));
+    const radius = Math.max(b.radius, 0.35);
+    const halfU = Math.max(0.08, radius * (sp.sizeU ?? 1.15));
+    const halfV = Math.max(0.08, radius * (sp.sizeV ?? 1.15));
+    const corners = [
+      add3(point, add3(scale3(pU, -halfU), scale3(pV, -halfV))),
+      add3(point, add3(scale3(pU,  halfU), scale3(pV, -halfV))),
+      add3(point, add3(scale3(pU,  halfU), scale3(pV,  halfV))),
+      add3(point, add3(scale3(pU, -halfU), scale3(pV,  halfV)))
+    ];
+    return { point, normal, pU, pV, halfU, halfV, corners, radius };
   }
 
   function applyLayoutAndUnwrap(regenerateSeams = true) {
@@ -4224,12 +4366,8 @@
     if (state.slicePlane.active) {
       const sp = getActiveSlicePlane(m);
       if (sp) {
-        const nP = sp.normal, ref = Math.abs(nP[1]) < 0.9 ? [0,1,0] : [1,0,0];
-        const pU = norm3(cross3(ref, nP)), pV = norm3(cross3(nP, pU)), szP = sp.radius * 1.28;
-        const c0 = add3(sp.point, add3(scale3(pU, -szP), scale3(pV, -szP)));
-        const c1 = add3(sp.point, add3(scale3(pU, szP), scale3(pV, -szP)));
-        const c2 = add3(sp.point, add3(scale3(pU, szP), scale3(pV, szP)));
-        const c3 = add3(sp.point, add3(scale3(pU, -szP), scale3(pV, szP)));
+        const nP = sp.normal;
+        const [c0, c1, c2, c3] = sp.corners;
         const sheetPos = new Float32Array([c0[0],c0[1],c0[2], c1[0],c1[1],c1[2], c2[0],c2[1],c2[2], c0[0],c0[1],c0[2], c2[0],c2[1],c2[2], c3[0],c3[1],c3[2]]);
         const sheetUV = new Float32Array([0,0, 1,0, 1,1, 0,0, 1,1, 0,1]);
         gl.bindBuffer(gl.ARRAY_BUFFER, sheetBuf.pos); gl.bufferData(gl.ARRAY_BUFFER, sheetPos, gl.DYNAMIC_DRAW);
@@ -4243,11 +4381,13 @@
           lCol.push(r,g,c, r,g,c);
         };
         // Normal arrow on the sheet
-        pushWorldSeg(sp.point, add3(sp.point, scale3(nP, szP * 0.42)), 0.25, 1.0, 0.58);
-        // Live glowing intersection / crease-snapped cut line directly on the 3D model!
+        const arrowLen = Math.max(0.18, Math.min(sp.halfU, sp.halfV) * 0.45);
+        pushWorldSeg(sp.point, add3(sp.point, scale3(nP, arrowLen)), 0.25, 1.0, 0.58);
+        // Live glowing localized intersection / crease-snapped cut line ONLY inside the resized sheet!
         const focusOff = (focusPid >= 0 && partOffsets.has(focusPid)) ? partOffsets.get(focusPid) : [0, 0, 0];
         const previewPoint = sub3(sp.point, focusOff);
-        const cutPrev = computePlaneCutPreview(m, previewPoint, nP, { snapToCrease: state.slicePlane.snapToCrease, partFilter: focusPid });
+        const sb = { pU: sp.pU, pV: sp.pV, halfU: sp.halfU, halfV: sp.halfV };
+        const cutPrev = computePlaneCutPreview(m, previewPoint, nP, { snapToCrease: state.slicePlane.snapToCrease, partFilter: focusPid, sheetBounds: sb });
         const lineCol = state.slicePlane.snapToCrease ? [0.22, 1.0, 0.55] : [1.0, 0.24, 0.62];
         for (const [pa, pb] of cutPrev.segments) {
           pushWorldSeg(pa, pb, lineCol[0], lineCol[1], lineCol[2], focusOff);
@@ -5621,6 +5761,9 @@
     slSliceYawEl.value = sp.yawDeg; document.getElementById('lblSliceYaw').textContent = `${sp.yawDeg}°`;
     slSlicePitchEl.value = sp.pitchDeg; document.getElementById('lblSlicePitch').textContent = `${sp.pitchDeg}°`;
     slSliceRollEl.value = sp.rollDeg; document.getElementById('lblSliceRoll').textContent = `${sp.rollDeg}°`;
+    const pctW = Math.round((sp.sizeU ?? 1.15) * 100), pctH = Math.round((sp.sizeV ?? 1.15) * 100);
+    document.getElementById('slSliceW').value = pctW; document.getElementById('lblSliceW').textContent = `${pctW}%`;
+    document.getElementById('slSliceH').value = pctH; document.getElementById('lblSliceH').textContent = `${pctH}%`;
     document.getElementById('chkSliceCreaseSnap').checked = sp.snapToCrease;
     uploadLineBuffers();
   };
@@ -5655,8 +5798,12 @@
   };
   const closeSlicePanel = () => {
     state.slicePlane.active = false;
+    state.slicePlane._screenHandles = [];
+    sliceHandleDrag = null;
     slicePanel.style.display = 'none';
     document.getElementById('btnTopSlice').classList.remove('active');
+    const lcv = document.getElementById('lassoCanvas');
+    if (lcv) lcv.getContext('2d').clearRect(0, 0, lcv.width, lcv.height);
     uploadLineBuffers();
   };
   const toggleSlicePanel = () => { if (state.slicePlane.active) closeSlicePanel(); else openSlicePanel(); };
@@ -5688,6 +5835,9 @@
   slSliceYawEl.oninput = (e) => { state.slicePlane.yawDeg = +e.target.value; syncSlicePosControls(); };
   slSlicePitchEl.oninput = (e) => { state.slicePlane.pitchDeg = +e.target.value; syncSlicePosControls(); };
   slSliceRollEl.oninput = (e) => { state.slicePlane.rollDeg = +e.target.value; syncSlicePosControls(); };
+  document.getElementById('slSliceW').oninput = (e) => { state.slicePlane.sizeU = Math.max(0.08, (+e.target.value) / 100); syncSlicePosControls(); };
+  document.getElementById('slSliceH').oninput = (e) => { state.slicePlane.sizeV = Math.max(0.08, (+e.target.value) / 100); syncSlicePosControls(); };
+  document.getElementById('btnSliceResetSize').onclick = () => { state.slicePlane.sizeU = 1.15; state.slicePlane.sizeV = 1.15; syncSlicePosControls(); };
   document.getElementById('btnSlicePresetH').onclick = () => { state.slicePlane.yawDeg = 0; state.slicePlane.pitchDeg = 0; state.slicePlane.rollDeg = 0; syncSlicePosControls(); };
   document.getElementById('btnSlicePresetVX').onclick = () => { state.slicePlane.yawDeg = 0; state.slicePlane.pitchDeg = 0; state.slicePlane.rollDeg = 90; syncSlicePosControls(); };
   document.getElementById('btnSlicePresetVZ').onclick = () => { state.slicePlane.yawDeg = 0; state.slicePlane.pitchDeg = 90; state.slicePlane.rollDeg = 0; syncSlicePosControls(); };
@@ -5699,7 +5849,7 @@
     if (!state.mesh) return;
     if (state.mesh.lockedChecksum) { showToast('Unlock UVs first to slice 3D mesh.'); return; }
     const sp = getActiveSlicePlane(state.mesh); if (!sp) return;
-    applyPaperSlice(sp.point, sp.normal, state.slicePlane.snapToCrease);
+    applyPaperSlice(sp.point, sp.normal, state.slicePlane.snapToCrease, { pU: sp.pU, pV: sp.pV, halfU: sp.halfU, halfV: sp.halfV });
   };
   document.getElementById('btnSliceRebuild').onclick = () => rebuildAllSlices(false);
 
@@ -6961,6 +7111,31 @@
     state.nodeTarget = null; state.hoverEdges = []; drawLassoOverlay([]); uploadLineBuffers(); updateNodeEditUI();
   };
 
+  let sliceHandleDrag = null;
+  function getScreenRay(clientX, clientY) {
+    const rect = canvas.getBoundingClientRect();
+    const ndcX = ((clientX - rect.left) / rect.width) * 2 - 1;
+    const ndcY = 1 - ((clientY - rect.top) / rect.height) * 2;
+    const { mvp } = getMats(), invMVP = invert4(mvp);
+    if (!invMVP) return null;
+    const unproj = (z) => {
+      const x = invMVP[0]*ndcX + invMVP[4]*ndcY + invMVP[8]*z + invMVP[12];
+      const y = invMVP[1]*ndcX + invMVP[5]*ndcY + invMVP[9]*z + invMVP[13];
+      const pz = invMVP[2]*ndcX + invMVP[6]*ndcY + invMVP[10]*z + invMVP[14];
+      const w = invMVP[3]*ndcX + invMVP[7]*ndcY + invMVP[11]*z + invMVP[15];
+      return [x/w, y/w, pz/w];
+    };
+    const orig = unproj(-1);
+    return { orig, dir: norm3(sub3(unproj(1), orig)) };
+  }
+  function intersectRayPlane3D(orig, dir, planePt, planeNorm) {
+    const denom = dot3(dir, planeNorm);
+    if (Math.abs(denom) < 1e-4) return null;
+    const t = dot3(sub3(planePt, orig), planeNorm) / denom;
+    if (t <= 0.01) return null;
+    return add3(orig, scale3(dir, t));
+  }
+
   canvas.addEventListener('pointerdown', (e) => {
     const nowMs = performance.now();
     // Prune stale iPad Safari pointers (or clear palm/finger when Apple Pencil touches down)
@@ -6973,11 +7148,44 @@
     pointers.set(e.pointerId, { x: e.clientX, y: e.clientY, type: e.pointerType, ts: nowMs });
     if (pointers.size >= 2) {
       twoFingerGesture = true;
+      sliceHandleDrag = null;
       cancelTransientTouchStroke();
       const pts = [...pointers.values()];
       lastPinch = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
       lastTwoMid = [(pts[0].x + pts[1].x) * 0.5, (pts[0].y + pts[1].y) * 0.5];
       return;
+    }
+
+    // Check if user grabbed one of the 3D Paper Sheet's 4 corner resize handles or center move handle!
+    if (state.slicePlane.active && state.slicePlane._screenHandles && state.slicePlane._screenHandles.length) {
+      const rect0 = canvas.getBoundingClientRect();
+      const px0 = e.clientX - rect0.left, py0 = e.clientY - rect0.top;
+      const hitR = e.pointerType === 'touch' ? 32 : 20;
+      let bestH = null, bestD = hitR;
+      for (const h of state.slicePlane._screenHandles) {
+        const d = Math.hypot(px0 - h.x, py0 - h.y);
+        if (d < bestD) { bestD = d; bestH = h; }
+      }
+      if (bestH) {
+        const spNow = getActiveSlicePlane(state.mesh);
+        if (spNow) {
+          if (bestH.kind === 'corner') {
+            sliceHandleDrag = {
+              kind: 'corner', idx: bestH.idx,
+              anchor3D: [...spNow.corners[(bestH.idx + 2) % 4]],
+              pU: [...spNow.pU], pV: [...spNow.pV], normal: [...spNow.normal],
+              planePt: [...spNow.point], radius: spNow.radius
+            };
+          } else {
+            sliceHandleDrag = {
+              kind: 'center',
+              viewN: norm3(sub3(getCameraEye(), spNow.point)),
+              startPt: [...spNow.point]
+            };
+          }
+          return;
+        }
+      }
     }
     if (isRotatingMode()) return;
 
@@ -7056,6 +7264,38 @@
     const rotating = isRotatingMode();
     const rect = canvas.getBoundingClientRect(), sp = [e.clientX - rect.left, e.clientY - rect.top];
     state.lastCursor = { clientX: e.clientX, clientY: e.clientY };
+
+    if (sliceHandleDrag && isPointerDown && pointers.has(e.pointerId)) {
+      const ray = getScreenRay(e.clientX, e.clientY);
+      if (ray) {
+        if (sliceHandleDrag.kind === 'corner') {
+          const hit3D = intersectRayPlane3D(ray.orig, ray.dir, sliceHandleDrag.planePt, sliceHandleDrag.normal);
+          if (hit3D) {
+            const dv = sub3(hit3D, sliceHandleDrag.anchor3D);
+            const minSpan = sliceHandleDrag.radius * 0.16, maxSpan = sliceHandleDrag.radius * 5.0;
+            const rawU = dot3(dv, sliceHandleDrag.pU), rawV = dot3(dv, sliceHandleDrag.pV);
+            const clampedU = Math.sign(rawU || 1) * Math.max(minSpan, Math.min(maxSpan, Math.abs(rawU)));
+            const clampedV = Math.sign(rawV || 1) * Math.max(minSpan, Math.min(maxSpan, Math.abs(rawV)));
+            const newCtr = add3(sliceHandleDrag.anchor3D, add3(scale3(sliceHandleDrag.pU, clampedU * 0.5), scale3(sliceHandleDrag.pV, clampedV * 0.5)));
+            state.slicePlane.worldX = newCtr[0];
+            state.slicePlane.worldY = newCtr[1];
+            state.slicePlane.worldZ = newCtr[2];
+            state.slicePlane.sizeU = Math.max(0.08, Math.min(2.5, (Math.abs(clampedU) * 0.5) / sliceHandleDrag.radius));
+            state.slicePlane.sizeV = Math.max(0.08, Math.min(2.5, (Math.abs(clampedV) * 0.5) / sliceHandleDrag.radius));
+            syncSlicePosControls();
+          }
+        } else if (sliceHandleDrag.kind === 'center') {
+          const hit3D = intersectRayPlane3D(ray.orig, ray.dir, sliceHandleDrag.startPt, sliceHandleDrag.viewN);
+          if (hit3D) {
+            state.slicePlane.worldX = hit3D[0];
+            state.slicePlane.worldY = hit3D[1];
+            state.slicePlane.worldZ = hit3D[2];
+            syncSlicePosControls();
+          }
+        }
+      }
+      return;
+    }
 
     if (!isPointerDown || !pointers.has(e.pointerId)) {
       if (state.morph > 0.5 && !isPaintToolId(state.tool.id)) { if (!lassoMode) drawLassoOverlay([]); return; }
@@ -7208,6 +7448,7 @@
     pointers.delete(e.pointerId);
     if (pointers.size > 0) { lastPinch = 0; lastTwoMid = null; return; }
     isPointerDown = false;
+    if (sliceHandleDrag) { sliceHandleDrag = null; return; }
 
     if (twoFingerGesture || cancelled) {
       twoFingerGesture = false; lastTwoMid = null; lastPinch = 0;
@@ -7445,37 +7686,99 @@
         gl.depthMask(true);
         gl.disable(gl.BLEND);
       }
-      // Optional 3D part labels overlay (P1, P2...) when multiple sliced parts exist
-      if (state.showAssemblyLabels && state.assembly && state.assembly.parts.length > 1 && flattenFactor < 0.5 && !(state.tool && (state.tool.id === 'addNode' || state.tool.id === 'delNode'))) {
+      // 2D Overlay on lassoCanvas: 3D Paper Sheet Corner-Resize Handles + Optional 3D Part Labels
+      const showHandles = Boolean(state.slicePlane.active && flattenFactor < 0.05);
+      const showPartLbls = Boolean(state.showAssemblyLabels && state.assembly && state.assembly.parts.length > 1 && flattenFactor < 0.5);
+      state.slicePlane._screenHandles = [];
+      if ((showHandles || showPartLbls) && !(state.tool && (state.tool.id === 'addNode' || state.tool.id === 'delNode'))) {
         const lcv = document.getElementById('lassoCanvas');
         if (lcv && !lassoPts.length) {
           const lctx = lcv.getContext('2d');
           const cw = Math.max(10, Math.floor(rect.width)), ch = Math.max(10, Math.floor(rect.height));
           if (lcv.width !== cw || lcv.height !== ch) { lcv.width = cw; lcv.height = ch; }
           lctx.clearRect(0, 0, cw, ch);
-          for (const part of state.assembly.parts) {
-            if (state.assembly.focusPartId >= 0 && state.assembly.focusPartId !== part.id) continue;
-            const pb = getMeshBounds(part.mesh);
-            const off = scale3(getPartExplodeOffset(part), explodeFactor);
-            const wp = add3(pb.center, off);
-            const clipX = mvp[0]*wp[0] + mvp[4]*wp[1] + mvp[8]*wp[2] + mvp[12];
-            const clipY = mvp[1]*wp[0] + mvp[5]*wp[1] + mvp[9]*wp[2] + mvp[13];
-            const clipW = mvp[3]*wp[0] + mvp[7]*wp[1] + mvp[11]*wp[2] + mvp[15];
-            if (clipW <= 0.05) continue;
-            const sx = (clipX / clipW * 0.5 + 0.5) * cw;
-            const sy = (1 - (clipY / clipW * 0.5 + 0.5)) * ch;
-            lctx.save();
-            lctx.fillStyle = 'rgba(15,23,42,0.84)';
-            lctx.strokeStyle = part.color;
-            lctx.lineWidth = 1.6;
-            lctx.beginPath();
-            lctx.roundRect ? lctx.roundRect(sx - 16, sy - 11, 32, 22, 6) : lctx.rect(sx - 16, sy - 11, 32, 22);
-            lctx.fill(); lctx.stroke();
-            lctx.fillStyle = '#f8fafc';
-            lctx.font = '700 11px system-ui,sans-serif';
-            lctx.textAlign = 'center'; lctx.textBaseline = 'middle';
-            lctx.fillText(part.label, sx, sy);
-            lctx.restore();
+          const projPt = (wp) => {
+            const cx = mvp[0]*wp[0] + mvp[4]*wp[1] + mvp[8]*wp[2] + mvp[12];
+            const cy = mvp[1]*wp[0] + mvp[5]*wp[1] + mvp[9]*wp[2] + mvp[13];
+            const cw0 = mvp[3]*wp[0] + mvp[7]*wp[1] + mvp[11]*wp[2] + mvp[15];
+            if (cw0 <= 0.05) return null;
+            return [(cx / cw0 * 0.5 + 0.5) * cw, (1 - (cy / cw0 * 0.5 + 0.5)) * ch];
+          };
+          if (showPartLbls) {
+            for (const part of state.assembly.parts) {
+              if (state.assembly.focusPartId >= 0 && state.assembly.focusPartId !== part.id) continue;
+              const pb = getMeshBounds(part.mesh);
+              const off = scale3(getPartExplodeOffset(part), explodeFactor);
+              const spt = projPt(add3(pb.center, off));
+              if (!spt) continue;
+              lctx.save();
+              lctx.fillStyle = 'rgba(15,23,42,0.84)';
+              lctx.strokeStyle = part.color;
+              lctx.lineWidth = 1.6;
+              lctx.beginPath();
+              lctx.roundRect ? lctx.roundRect(spt[0] - 16, spt[1] - 11, 32, 22, 6) : lctx.rect(spt[0] - 16, spt[1] - 11, 32, 22);
+              lctx.fill(); lctx.stroke();
+              lctx.fillStyle = '#f8fafc';
+              lctx.font = '700 11px system-ui,sans-serif';
+              lctx.textAlign = 'center'; lctx.textBaseline = 'middle';
+              lctx.fillText(part.label, spt[0], spt[1]);
+              lctx.restore();
+            }
+          }
+          if (showHandles) {
+            const spNow = getActiveSlicePlane(state.mesh);
+            if (spNow) {
+              const cPts = spNow.corners.map((c) => projPt(c));
+              // Draw crisp dashed border connecting corners
+              if (cPts.every(Boolean)) {
+                lctx.save();
+                lctx.strokeStyle = 'rgba(255,255,255,0.75)';
+                lctx.lineWidth = 1.6;
+                lctx.beginPath();
+                lctx.moveTo(cPts[0][0], cPts[0][1]);
+                for (let k = 1; k < 4; k++) lctx.lineTo(cPts[k][0], cPts[k][1]);
+                lctx.closePath();
+                lctx.stroke();
+                lctx.restore();
+              }
+              // Draw 4 draggable corner resize handles
+              for (let k = 0; k < 4; k++) {
+                const pt = cPts[k]; if (!pt) continue;
+                const activeC = sliceHandleDrag && sliceHandleDrag.kind === 'corner' && sliceHandleDrag.idx === k;
+                state.slicePlane._screenHandles.push({ kind: 'corner', idx: k, x: pt[0], y: pt[1] });
+                lctx.save();
+                lctx.fillStyle = activeC ? '#fde047' : '#2dd4bf';
+                lctx.strokeStyle = '#0f172a';
+                lctx.lineWidth = 2.2;
+                lctx.beginPath();
+                lctx.arc(pt[0], pt[1], activeC ? 11 : 8.5, 0, Math.PI * 2);
+                lctx.fill(); lctx.stroke();
+                lctx.strokeStyle = 'rgba(255,255,255,0.85)';
+                lctx.lineWidth = 1.4;
+                lctx.beginPath();
+                lctx.arc(pt[0], pt[1], activeC ? 15 : 12.5, 0, Math.PI * 2);
+                lctx.stroke();
+                lctx.restore();
+              }
+              // Draw center move handle
+              const ctrPt = projPt(spNow.point);
+              if (ctrPt) {
+                const activeM = sliceHandleDrag && sliceHandleDrag.kind === 'center';
+                state.slicePlane._screenHandles.push({ kind: 'center', idx: -1, x: ctrPt[0], y: ctrPt[1] });
+                lctx.save();
+                lctx.fillStyle = activeM ? 'rgba(253,224,71,0.95)' : 'rgba(15,23,42,0.88)';
+                lctx.strokeStyle = activeM ? '#0f172a' : '#38bdf8';
+                lctx.lineWidth = 2;
+                lctx.beginPath();
+                lctx.arc(ctrPt[0], ctrPt[1], 11, 0, Math.PI * 2);
+                lctx.fill(); lctx.stroke();
+                lctx.fillStyle = activeM ? '#0f172a' : '#f8fafc';
+                lctx.font = '700 12px system-ui,sans-serif';
+                lctx.textAlign = 'center'; lctx.textBaseline = 'middle';
+                lctx.fillText('✥', ctrPt[0], ctrPt[1] + 0.5);
+                lctx.restore();
+              }
+            }
           }
         }
       }
