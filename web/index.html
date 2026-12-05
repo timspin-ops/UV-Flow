@@ -181,8 +181,61 @@
   }
   .status-toast.show { opacity: 1; }
   .dock.collapsed { display: none !important; }
-  .app.focus-mode .topbar, .app.focus-mode .wizard-bar, .app.focus-mode .dock { display: none !important; }
+  .app.focus-mode .topbar, .app.focus-mode .flow-bar, .app.focus-mode .wizard-bar, .app.focus-mode .dock { display: none !important; }
   .app.focus-mode { padding: 4px; gap: 4px; }
+  .flow-bar {
+    display: flex; align-items: center; gap: 5px; padding: 4px 8px; flex-shrink: 0;
+    overflow-x: auto; scrollbar-width: none; background: rgba(15,23,42,0.72);
+    border: 1px solid var(--border); border-radius: 10px;
+  }
+  .flow-bar::-webkit-scrollbar { display: none; }
+  .flow-bar-lbl { font-size: 10px; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); white-space: nowrap; margin-right: 2px; }
+  .flow-pill {
+    padding: 4px 9px; border-radius: 999px; font-size: 11px; font-weight: 600; white-space: nowrap;
+    border: 1px solid var(--border); background: rgba(255,255,255,0.05); color: #cbd5e1; cursor: pointer;
+    display: inline-flex; align-items: center; gap: 4px; transition: all 0.15s ease;
+  }
+  .flow-pill:hover { background: rgba(56,189,248,0.14); color: #fff; }
+  .flow-pill.active { background: linear-gradient(135deg, rgba(14,165,233,0.38), rgba(45,212,191,0.34)); border-color: rgba(56,189,248,0.85); color: #fff; box-shadow: 0 0 10px rgba(56,189,248,0.22); }
+  #guidedFlowPane { display: none; flex-direction: column; gap: 8px; }
+  .flow-stepper { display: grid; grid-template-columns: repeat(4, 1fr); gap: 3px; }
+  .flow-step-dot {
+    padding: 4px 2px; font-size: 10px; font-weight: 700; text-align: center; border-radius: 6px;
+    border: 1px solid var(--border); background: rgba(255,255,255,0.04); color: var(--muted); cursor: pointer;
+  }
+  .flow-step-dot.active { background: rgba(56,189,248,0.24); border-color: var(--accent); color: #fff; }
+  .flow-step-dot.done { background: rgba(52,211,153,0.16); border-color: rgba(52,211,153,0.45); color: #6ee7b7; }
+  .flow-inst-box {
+    background: rgba(15,23,42,0.72); border: 1px solid rgba(56,189,248,0.28); border-radius: 8px;
+    padding: 8px 9px; font-size: 11.5px; line-height: 1.45; color: #dbeafe;
+  }
+  .flow-inst-box b { color: #fff; }
+  .flow-inst-box ol { margin: 5px 0 0 16px; padding: 0; }
+  .flow-inst-box li { margin-bottom: 3px; }
+  .flow-why { font-size: 10.5px; color: #94a3b8; line-height: 1.35; background: rgba(255,255,255,0.03); padding: 6px 8px; border-radius: 7px; border-left: 2px solid var(--accent); }
+  #f1Overlay {
+    display: none; position: absolute; inset: 0; z-index: 15; background: #0d1016;
+  }
+  #f1Overlay canvas { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; }
+  #f1Toolbar {
+    position: absolute; top: 8px; left: 50%; transform: translateX(-50%); z-index: 17;
+    display: flex; align-items: center; gap: 5px; flex-wrap: wrap; padding: 5px 9px;
+    background: rgba(15,23,42,0.95); border: 1px solid rgba(56,189,248,0.55); border-radius: 10px;
+    font-size: 11px; box-shadow: 0 8px 24px rgba(0,0,0,0.55); max-width: calc(100% - 16px);
+  }
+  #f5LoupePanel {
+    display: none; position: absolute; right: 12px; bottom: 56px; z-index: 14; width: 274px;
+    padding: 8px; flex-direction: column; gap: 6px;
+    background: rgba(15,23,42,0.96); border: 1px solid rgba(45,212,191,0.65); border-radius: 12px;
+    box-shadow: 0 14px 32px rgba(0,0,0,0.65);
+  }
+  #f5LoupeCanvas {
+    width: 256px; height: 256px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.18);
+    background: #11141a; touch-action: none; cursor: crosshair; display: block;
+  }
+  .mat-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; }
+  .mat-btn { padding: 5px 6px; font-size: 10.5px; text-align: left; }
+  .mat-btn.active { border-color: var(--accent); background: rgba(56,189,248,0.22); color: #fff; }
   #focusBar {
     display: none; position: fixed; top: 8px; left: 50%; transform: translateX(-50%);
     z-index: 30; padding: 5px 8px; gap: 5px; align-items: center; flex-wrap: wrap;
@@ -226,7 +279,17 @@
     <button id="btnFocusPaintOpts" class="indigo" style="padding:4px 9px;border-radius:999px;font-size:11px;">🎨 ▾</button>
   </div>
 
-  <div class="wizard-bar">
+  <div class="flow-bar" id="flowBar">
+    <span class="flow-bar-lbl">Flows:</span>
+    <button class="flow-pill active" data-flow="classic" title="Standard 4-step Load, Split/Wrap, Seams &amp; Export workflow">✨ Classic UV</button>
+    <button class="flow-pill" data-flow="f1" title="Flow 1: Freeze any 3D angle to a flat undistorted 2D canvas, paint crisp detail, then project onto 3D!">📸 1. Freeze &amp; Paint</button>
+    <button class="flow-pill" data-flow="f2" title="Flow 2: Bake soft 3D shading &amp; crevice AO onto the 2D skin like a coloring book so you recognize every feature!">🎨 2. Coloring Book</button>
+    <button class="flow-pill" data-flow="f3" title="Flow 3: Tailor's pattern unwrap with Exploded View and live Seam Continuation Ghost that wraps strokes across seams!">🧵 3. Tailor's Pattern</button>
+    <button class="flow-pill" data-flow="f4" title="Flow 4: Zero-seam 3D Tri-Planar Smart Materials &amp; crisp 3D Decals baked straight into the 2D atlas!">🪨 4. Smart Materials</button>
+    <button class="flow-pill" data-flow="f5" title="Flow 5: Hide UV clutter, paint in 3D, and tap any spot to open a magnified 2D Detail Loupe!">🔍 5. 3D + Detail Loupe</button>
+  </div>
+
+  <div class="wizard-bar" id="wizardBar">
     <div class="wiz-steps" id="wizTabs">
       <button class="wiz-tab" data-step="1">1. Load Model<small>Import from Nomad</small></button>
       <button class="wiz-tab current" data-step="2">2. Wrap &amp; Shape<small>Animate, pieces &amp; layouts</small></button>
@@ -239,6 +302,26 @@
 
   <div class="workspace">
     <div id="leftDock" class="panel dock">
+      <!-- GUIDED PAINTING FLOWS PANE (Shown when Flow 1..5 is selected) -->
+      <div id="guidedFlowPane">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:4px;">
+          <div class="sec-title" id="flowPaneTitle">Guided Flow</div>
+          <button id="btnFlowExitClassic" style="padding:2px 6px;font-size:10px;" title="Return to Classic 4-Step UV Mode">Classic &times;</button>
+        </div>
+        <div class="flow-why" id="flowPaneWhy"></div>
+        <div class="flow-stepper" id="flowStepper"></div>
+        <div class="flow-inst-box" id="flowInstBox"></div>
+        <div id="flowStageControls" style="display:flex;flex-direction:column;gap:6px;"></div>
+        <div class="row-btns" style="gap:4px;margin-top:2px;">
+          <button id="btnFlowPrev">&larr; Prev Stage</button>
+          <button id="btnFlowNext" class="primary">Next Stage &rarr;</button>
+        </div>
+        <div class="row-btns" style="gap:4px;border-top:1px solid var(--border);padding-top:6px;">
+          <button id="btnFlowAnimPlay" style="font-size:10.5px;">&#9654; Play 3-Stage Anim</button>
+          <button id="btnFlowExplode" style="font-size:10.5px;">&#128165; Explode View</button>
+        </div>
+      </div>
+
       <!-- STEP 1 -->
       <div class="wiz-card" data-pane="1" style="display:none;">
         <div class="sec-title">Step 1: Choose Your 3D Model</div>
@@ -356,6 +439,37 @@
         <div id="partFocusBar"></div>
         <canvas id="glCanvas" class="vp-canvas"></canvas>
         <canvas id="lassoCanvas" class="vp-canvas" style="position:absolute;inset:0;pointer-events:none;z-index:3;"></canvas>
+        <!-- Flow 1: Freeze & Paint Camera-Projected 2D Canvas Overlay -->
+        <div id="f1Overlay">
+          <canvas id="f1SnapCanvas"></canvas>
+          <canvas id="f1PaintCanvas"></canvas>
+          <div id="f1Toolbar">
+            <span style="font-weight:800;color:#38bdf8;">📸 Frozen 2D Canvas</span>
+            <input id="f1Color" type="color" value="#ef4444" title="Brush Color" style="width:26px;height:22px;border:1px solid #475569;border-radius:5px;background:#0f172a;cursor:pointer;" />
+            <label style="display:flex;align-items:center;gap:3px;"><span>Size</span><input id="f1Size" type="range" min="2" max="60" value="14" style="width:52px;" /></label>
+            <label style="display:flex;align-items:center;gap:3px;"><span>Guide</span><input id="f1Onion" type="range" min="15" max="100" value="80" style="width:44px;" /></label>
+            <button id="f1BtnErase" style="padding:3px 7px;font-size:11px;">🧽 Erase</button>
+            <button id="f1BtnClear" style="padding:3px 7px;font-size:11px;">Clear</button>
+            <button id="f1BtnProject" class="primary" style="padding:4px 10px;font-size:11px;">🎯 Project onto 3D</button>
+            <button id="f1BtnCancel" style="padding:3px 7px;font-size:11px;">&times; Unfreeze</button>
+          </div>
+        </div>
+        <!-- Flow 5: Interactive 2D Detail Loupe Floating Window -->
+        <div id="f5LoupePanel">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:4px;">
+            <span class="sec-title" style="color:#2dd4bf;">🔍 2D Detail Loupe</span>
+            <span id="f5LoupeUVLbl" style="font-size:10px;color:var(--muted);">UV 0.50, 0.50</span>
+            <button id="f5LoupeClose" style="padding:2px 6px;font-size:11px;">&times;</button>
+          </div>
+          <canvas id="f5LoupeCanvas" width="256" height="256"></canvas>
+          <div style="display:flex;align-items:center;gap:5px;flex-wrap:wrap;font-size:10.5px;">
+            <input id="f5LoupeColor" type="color" value="#f8fafc" style="width:24px;height:22px;border:1px solid #475569;border-radius:5px;background:#0f172a;cursor:pointer;" />
+            <label style="display:flex;align-items:center;gap:3px;"><span>Sz</span><input id="f5LoupeSize" type="range" min="2" max="36" value="10" style="width:48px;" /></label>
+            <label style="display:flex;align-items:center;gap:3px;"><span>Zoom</span><input id="f5LoupeZoom" type="range" min="2" max="10" step="0.5" value="4" style="width:48px;" /></label>
+            <button id="f5LoupeErase" style="padding:2px 6px;font-size:10.5px;">🧽</button>
+          </div>
+          <div style="font-size:10px;color:var(--muted);">Paint crisp detail here — syncs live to 3D! Tap another 3D spot to move the Loupe.</div>
+        </div>
         <div id="slicePanel" class="panel" style="display:none;position:absolute;top:40px;right:10px;width:272px;max-height:calc(100% - 102px);overflow-y:auto;padding:9px;z-index:11;flex-direction:column;gap:6px;background:rgba(15,23,42,0.95);border-color:rgba(45,212,191,0.45);box-shadow:0 12px 28px rgba(0,0,0,0.55);">
           <div style="display:flex;justify-content:space-between;align-items:center;gap:4px;">
             <span class="sec-title">✂️ 3D Split Tool</span>
@@ -522,9 +636,10 @@
           <button id="btnNodeCancel" style="padding:4px 7px;border-radius:999px;font-size:10.5px;">&times;</button>
         </div>
         <div class="vp-morph-bar">
-          <button id="btnAnimUnwrap" class="primary" style="padding:4px 9px;" data-help="3-stage animation: Whole 3D → Separate Slices → Flatten 2D Skin!">&#9654; Unwrap</button>
+          <button id="btnAnimUnwrap" class="primary" style="padding:4px 9px;" data-help="3-stage animation: Whole 3D → Exploded Seams / Split Parts → Flatten 2D Skin!">&#9654; Unwrap</button>
+          <button id="btnExplodeView" style="padding:4px 8px;font-size:11px;" title="Toggle Exploded Seam View (see each seam section standing away from the model)" data-help="Separates every seam section / UV piece outward in 3D so you can clearly see each section's shape!">&#128165; Explode</button>
           <span id="lblMorphStage" style="color:var(--muted);font-size:10.5px;white-space:nowrap;">Whole 3D</span>
-          <input id="slMorph" type="range" min="0" max="100" step="1" value="0" style="flex:1;" data-help="Drag manually: 0% Whole 3D → 35% Slices Separate → 100% Flat 2D Skin." />
+          <input id="slMorph" type="range" min="0" max="100" step="1" value="0" style="flex:1;" data-help="Drag manually: 0% Whole 3D → 35% Exploded Seams &amp; Splits → 100% Flat 2D Skin." />
           <span id="lblMorph" style="min-width:34px;text-align:right;font-weight:700;color:var(--accent);">0%</span>
         </div>
       </div>
@@ -561,6 +676,8 @@
       <label class="toggle" data-help="Orange lines showing where the 3D skin cuts open."><span>Seam Cuts (Orange)</span><input type="checkbox" id="ovSeams" checked /></label>
       <label class="toggle" data-help="Shows the polygon mesh lines."><span>Mesh Grid</span><input type="checkbox" id="ovWire" /></label>
       <label class="toggle" data-help="Shows your painted/test texture on the 3D model and 2D sheet."><span>Painted Texture</span><input type="checkbox" id="ovTex" /></label>
+      <label class="toggle" data-help="Non-exported 3D shaded &amp; crevice AO coloring-book guide under the 2D skin so you recognize eyes, ridges &amp; limbs."><span>Coloring-Book Guide</span><input type="checkbox" id="ovColorBook" /></label>
+      <label class="toggle" data-help="Highlights matching seam partners and wraps 2D paint strokes seamlessly across seam edges!"><span>Seam Ghost Bleed</span><input type="checkbox" id="ovSeamGhost" checked /></label>
       <label class="toggle" data-help="Toggle part numbers (P1, P2) and island labels across 3D, 2D, and Export."><span>Part &amp; Piece Labels</span><input type="checkbox" id="ovLabels" checked /></label>
       <label class="toggle" data-help="Color-codes matching seams and labels pairs (A↔A, B↔B) right inside the 2D UV map so you know which edge connects to which."><span>Seam Match Letters (A&harr;A)</span><input type="checkbox" id="ovSeamLinks" checked /></label>
       <label class="toggle" data-help="Shows smooth topographic contour rings and hillshading on raised 2.5D peaks inside the 2D sheet."><span>2.5D Peak Contours</span><input type="checkbox" id="ovPeakContours" checked /></label>
@@ -742,7 +859,7 @@
 (() => {
   'use strict';
   if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
-    navigator.serviceWorker.register('./sw.js?v=9').then((reg) => reg.update()).catch(() => {});
+    navigator.serviceWorker.register('./sw.js?v=10').then((reg) => reg.update()).catch(() => {});
     let swRefreshed = false;
     navigator.serviceWorker.addEventListener('controllerchange', () => {
       if (!swRefreshed) { swRefreshed = true; location.reload(); }
@@ -4095,7 +4212,7 @@
 
   // ===== WebGL 3D Renderer with Wrap/Unwrap Morph Support =====
   const canvas = document.getElementById('glCanvas'), uvCanvas = document.getElementById('uvCanvas'), uvCtx = uvCanvas.getContext('2d');
-  const gl = canvas.getContext('webgl', { antialias: true, alpha: false });
+  const gl = canvas.getContext('webgl', { antialias: true, alpha: false, preserveDrawingBuffer: true });
   const vsMesh = `
     attribute vec3 aPos, aExplode, aFlatPos, aNorm, aFlatNorm, aBary; attribute vec2 aUV; attribute float aCls, aStretch, aHi;
     uniform mat4 uMVP, uMV; uniform float uMorph, uExplode; varying vec3 vNorm, vBary; varying vec2 vUV; varying float vCls, vStretch, vHi;
@@ -4208,7 +4325,14 @@
     loopAngleOffset: 0, loopAnchor: null, loopAimArrow: null, shiftHeld: false, lastCursor: null,
     moveSeamChain: [], moveSeamHover: [],
     spaceHeld: false, rotateToggleHeld: false,
-    morph: 0.0, animDir: 0, animPlaying: false, layoutName: 'Belly Cut (1-Piece)'
+    morph: 0.0, animDir: 0, animPlaying: false, seamExplodePreview: false, layoutName: 'Belly Cut (1-Piece)',
+    activeFlow: 'classic',
+    flowStage: { f1: 1, f2: 1, f3: 1, f4: 1, f5: 1 },
+    f1: { frozen: false, onionOpacity: 0.72, brushSize: 14, color: '#ef4444', softEdge: true, painting: false, lastPt: null },
+    f2: { baked: false, showUnderlay: true, opacity: 0.78, canvas: null, meshKey: '' },
+    f3: { seamGhost: true, activePair: null },
+    f4: { matType: 'scales', colA: '#22c55e', colB: '#14532d', scale: 4.5, strength: 0.9, decalType: 'none', decalColor: '#facc15', decalSize: 0.22, decalText: '01' },
+    f5: { loupeActive: false, loupeOpen: false, centerUV: [0.5, 0.5], zoom: 4.0, brushSize: 10, color: '#f8fafc', painting: false, lastPt: null }
   };
 
   function showToast(msg) { const t = document.getElementById('toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(t._tid); t._tid = setTimeout(() => t.classList.remove('show'), 2800); }
@@ -4260,36 +4384,92 @@
     return out;
   }
 
+  function partChainKey(part) {
+    return (part && part.sliceChain ? part.sliceChain : []).map((s) => `${s.sliceId}:${s.dir}`).join('|');
+  }
+
+  function computeIslandExplodeOffsets(m) {
+    const out = new Map();
+    if (!m || m.isUnseamed || !m.islandIDs || !m.triangles || !m.triangles.length) return out;
+    const acc = new Map();
+    for (let ti = 0; ti < m.triangles.length; ti++) {
+      if (m.capFlags && m.capFlags[ti]) continue;
+      const iid = m.islandIDs[ti] || 0;
+      const [i0, i1, i2] = m.triangles[ti];
+      const p0 = m.positions[i0], p1 = m.positions[i1], p2 = m.positions[i2];
+      const cr = cross3(sub3(p1, p0), sub3(p2, p0));
+      const area = 0.5 * len3(cr);
+      if (area < 1e-10) continue;
+      const cx = (p0[0] + p1[0] + p2[0]) / 3, cy = (p0[1] + p1[1] + p2[1]) / 3, cz = (p0[2] + p1[2] + p2[2]) / 3;
+      let rec = acc.get(iid);
+      if (!rec) { rec = { sx: 0, sy: 0, sz: 0, nx: 0, ny: 0, nz: 0, area: 0 }; acc.set(iid, rec); }
+      rec.sx += cx * area; rec.sy += cy * area; rec.sz += cz * area;
+      rec.nx += cr[0]; rec.ny += cr[1]; rec.nz += cr[2];
+      rec.area += area;
+    }
+    if (acc.size <= 1) return out;
+    const b = getMeshBounds(m);
+    const dist = Math.max(0.08, b.radius * 0.24);
+    for (const [iid, rec] of acc.entries()) {
+      if (rec.area < 1e-10) continue;
+      const cent = [rec.sx / rec.area, rec.sy / rec.area, rec.sz / rec.area];
+      const avgN = norm3([rec.nx, rec.ny, rec.nz]);
+      const radial = sub3(cent, b.center);
+      const dir = norm3(add3(radial, scale3(avgN, b.radius * 0.38)));
+      out.set(iid, scale3(dir, dist));
+    }
+    return out;
+  }
+
+  function hasExplodableSeamIslands(m = state.mesh) {
+    if (!m || m.isUnseamed || !m.islandIDs || !m.seamEdges || m.seamEdges.size === 0) return false;
+    let first = -1;
+    for (let i = 0; i < m.islandIDs.length; i++) {
+      if (m.capFlags && m.capFlags[i]) continue;
+      if (first === -1) first = m.islandIDs[i];
+      else if (m.islandIDs[i] !== first) return true;
+    }
+    return false;
+  }
+
   function getEffectiveMorphStages() {
-    const hasSlices = state.assembly && state.assembly.slices.length > 0;
+    const hasSlices = Boolean(state.assembly && state.assembly.slices.length > 0);
+    const hasSeamIslands = hasExplodableSeamIslands(state.mesh);
+    const hasExplode = hasSlices || hasSeamIslands;
     const m = state.morph;
-    if (!hasSlices) {
+    if (!hasExplode) {
       return { explodeFactor: 0, flattenFactor: m * m * (3 - 2 * m), stageLabel: m < 0.02 ? 'Whole 3D' : (m > 0.98 ? 'Flat 2D Skin' : 'Unwrapping Skin') };
     }
     if (state.animPlaying || m > 0.001) {
-      // 3-Stage Animation: 0% Whole 3D -> 0..35% Slices Separate -> 35..100% Skin Flattens
+      // 3-Stage Animation: 0% Whole 3D -> 0..35% Exploded View (Seam Sections & Split Models) -> 35..100% Flatten 2D Skin
       const sepT = Math.max(0, Math.min(1, m / 0.35));
       const flatT = Math.max(0, Math.min(1, (m - 0.35) / 0.65));
       const explodeFactor = sepT * sepT * (3 - 2 * sepT);
       const flattenFactor = flatT * flatT * (3 - 2 * flatT);
-      const stageLabel = m < 0.02 ? 'Whole 3D' : (m <= 0.36 ? 'Separating Slices' : (m < 0.98 ? 'Flattening Skin' : 'Flat 2D Skin'));
+      const sepLbl = (hasSlices && hasSeamIslands) ? 'Exploding Parts & Seams' : (hasSlices ? 'Separating Split Models' : 'Exploded Seam View');
+      const stageLabel = m < 0.02 ? 'Whole 3D' : (m <= 0.36 ? sepLbl : (m < 0.98 ? 'Flattening Skin' : 'Flat 2D Skin'));
       return { explodeFactor, flattenFactor, stageLabel };
     }
-    // Resting 3D view with slices: show separated parts unless user toggled Joined Preview
-    const explodeFactor = state.assembly.joinedPreview ? 0 : 1;
-    return { explodeFactor, flattenFactor: 0, stageLabel: state.assembly.joinedPreview ? 'Whole 3D (Joined)' : `${state.assembly.parts.length} Sliced Parts` };
+    // Resting 3D view: show separated split models (unless Joined Preview) OR on-demand Exploded Seam View
+    const explodeFactor = (hasSlices && !state.assembly.joinedPreview) || state.seamExplodePreview ? 1 : 0;
+    let stageLabel = 'Whole 3D';
+    if (state.seamExplodePreview && hasSeamIslands) stageLabel = 'Exploded Seam View';
+    else if (hasSlices) stageLabel = state.assembly.joinedPreview ? 'Whole 3D (Joined)' : `${state.assembly.parts.length} Split Models`;
+    return { explodeFactor, flattenFactor: 0, stageLabel };
   }
 
   function recomputeAssemblyFromSlices(animateNewSliceId = -1) {
     const asm = state.assembly;
     if (!asm.originalMesh) return false;
-    let curParts = [{ id: 0, label: 'P1', name: 'Part 1', color: PART_COLORS[0], mesh: cloneRawMesh(asm.originalMesh), sliceChain: [] }];
+    let curParts = [{ id: 0, label: 'M1', name: 'Model 1', color: PART_COLORS[0], mesh: cloneRawMesh(asm.originalMesh), sliceChain: [] }];
     const validSlices = [];
     for (const sl of asm.slices) {
       const nextParts = [];
       let didSplit = false;
       for (const p of curParts) {
-        if (sl.targetPartId >= 0 && p.id !== sl.targetPartId) {
+        if (sl.targetChainKey != null) {
+          if (partChainKey(p) !== sl.targetChainKey) { nextParts.push(p); continue; }
+        } else if (sl.targetPartId >= 0 && p.id !== sl.targetPartId) {
           nextParts.push(p);
           continue;
         }
@@ -4342,38 +4522,47 @@
     if (!state.assembly.originalMesh) initAssembly(state.mesh);
     const b = getMeshBounds(state.mesh);
     const sepDist = Math.max(0.08, b.radius * 0.16);
-    const slId = state.assembly.nextSliceNum++;
-    let basePoint = [...planePoint];
-    if (state.assembly.focusPartId >= 0) {
-      const fp = state.assembly.parts[state.assembly.focusPartId];
-      if (fp) {
-        const off = getPartExplodeOffset(fp);
-        basePoint = sub3(planePoint, off);
+    const nNorm = norm3(planeNormal);
+    const sbCopy = sheetBounds ? { pU: [...sheetBounds.pU], pV: [...sheetBounds.pV], halfU: sheetBounds.halfU, halfV: sheetBounds.halfV } : null;
+    const { explodeFactor } = getEffectiveMorphStages();
+    const candidates = (state.assembly.focusPartId >= 0 && state.assembly.parts[state.assembly.focusPartId])
+      ? [state.assembly.parts[state.assembly.focusPartId]]
+      : state.assembly.parts;
+    const addedSlices = [];
+    for (const part of candidates) {
+      const visOff = scale3(getPartExplodeOffset(part), explodeFactor);
+      const localPoint = sub3(planePoint, visOff);
+      const testRes = splitMeshByPlane(part.mesh, localPoint, nNorm, { snapToCrease: Boolean(snapToCrease), sheetBounds: sbCopy });
+      if (testRes) {
+        const slId = state.assembly.nextSliceNum++;
+        addedSlices.push({
+          id: slId,
+          label: `S${slId}`,
+          point: localPoint,
+          normal: nNorm,
+          snapToCrease: Boolean(snapToCrease),
+          sheetBounds: sbCopy,
+          targetPartId: part.id,
+          targetChainKey: partChainKey(part),
+          sepDist,
+          curSep: 0,
+          targetSep: 1,
+          pendingRemove: false
+        });
       }
     }
-    const newSlice = {
-      id: slId,
-      label: `S${slId}`,
-      point: basePoint,
-      normal: norm3(planeNormal),
-      snapToCrease: Boolean(snapToCrease),
-      sheetBounds: sheetBounds ? { pU: [...sheetBounds.pU], pV: [...sheetBounds.pV], halfU: sheetBounds.halfU, halfV: sheetBounds.halfV } : null,
-      targetPartId: state.assembly.focusPartId,
-      sepDist,
-      curSep: 0,
-      targetSep: 1,
-      pendingRemove: false
-    };
-    const prevCount = state.assembly.parts.length;
-    state.assembly.slices.push(newSlice);
-    state.assembly.joinedPreview = false;
-    recomputeAssemblyFromSlices(slId);
-    if (state.assembly.parts.length <= prevCount) {
-      state.assembly.slices = state.assembly.slices.filter((s) => s.id !== slId);
-      showToast('Sheet did not cut all the way through a part — drag a corner handle wider or move the sheet.');
+    if (!addedSlices.length) {
+      showToast('Sheet did not cut all the way through a model — drag a corner handle wider or move the sheet onto a model.');
       return false;
     }
-    showToast(`Sliced (${newSlice.label}) into ${state.assembly.parts.length} healed parts${snapToCrease ? ' (Crease-Snapped)' : ''}!`);
+    for (const sl of addedSlices) state.assembly.slices.push(sl);
+    state.assembly.joinedPreview = false;
+    recomputeAssemblyFromSlices(addedSlices[addedSlices.length - 1].id);
+    for (const sl of addedSlices) {
+      const live = state.assembly.slices.find((s) => s.id === sl.id);
+      if (live) { live.curSep = 0; live.targetSep = 1; }
+    }
+    showToast(`Split into ${state.assembly.parts.length} separate models${snapToCrease ? ' (Crease-Snapped)' : ''}!`);
     return true;
   }
 
@@ -4583,19 +4772,32 @@
     return map;
   }
 
+  function getActiveIslandOffsets(m) {
+    const hasSlices = Boolean(state.assembly && state.assembly.slices.length > 0);
+    const shouldIncludeSeamExp = Boolean(
+      m && !m.isUnseamed && (!hasSlices || state.seamExplodePreview || state.animPlaying || state.morph > 0.001)
+    );
+    return shouldIncludeSeamExp ? computeIslandExplodeOffsets(m) : new Map();
+  }
+
   function refreshExplodeBuffersOnly() {
     const m = state.pendingPreview ? state.pendingPreview.prevMesh : state.mesh;
     if (!m || !meshBuf.count) return;
     const tc = m.triangles.length, vc = tc * 3;
     const explode = new Float32Array(vc * 3);
     const partOffsets = getPartOffsetsById();
+    const islOffsets = getActiveIslandOffsets(m);
     const pids = m.partIDs;
+    const iids = m.islandIDs;
     for (let ti = 0; ti < tc; ti++) {
       const pid = pids ? pids[ti] : 0;
-      const off = partOffsets.get(pid) || [0, 0, 0];
+      const iid = iids ? iids[ti] : 0;
+      const pOff = partOffsets.get(pid) || [0, 0, 0];
+      const iOff = (m.capFlags && m.capFlags[ti]) ? [0, 0, 0] : (islOffsets.get(iid) || [0, 0, 0]);
+      const ox = pOff[0] + iOff[0], oy = pOff[1] + iOff[1], oz = pOff[2] + iOff[2];
       for (let c = 0; c < 3; c++) {
         const o = (ti * 3 + c) * 3;
-        explode[o] = off[0]; explode[o + 1] = off[1]; explode[o + 2] = off[2];
+        explode[o] = ox; explode[o + 1] = oy; explode[o + 2] = oz;
       }
     }
     gl.bindBuffer(gl.ARRAY_BUFFER, meshBuf.explode);
@@ -4613,12 +4815,17 @@
     const hiTri = state.sync ? state.sync.triIdx : -1, hiIsl = state.sync ? state.sync.islandId : -1, islTotal = new Set(m.islandIDs).size;
     const hasPeaks = Boolean(m.peakReliefPct > 0 && m.cornerPeakZ && m.cornerPeakZ.length === vc);
     const partOffsets = getPartOffsetsById();
+    const islOffsets = getActiveIslandOffsets(m);
     const pids = m.partIDs;
+    const iids = m.islandIDs;
     const focusPid = (state.assembly && state.assembly.focusPartId >= 0) ? state.assembly.focusPartId : -1;
     for (let ti = 0; ti < tc; ti++) {
       const tri = m.triangles[ti], td = d.perTri[ti] || { cls: 0, stretch: 0 };
       const pid = pids ? pids[ti] : 0;
-      const off = partOffsets.get(pid) || [0, 0, 0];
+      const iid = iids ? iids[ti] : 0;
+      const pOff = partOffsets.get(pid) || [0, 0, 0];
+      const iOff = (m.capFlags && m.capFlags[ti]) ? [0, 0, 0] : (islOffsets.get(iid) || [0, 0, 0]);
+      const off = [pOff[0] + iOff[0], pOff[1] + iOff[1], pOff[2] + iOff[2]];
       const hiddenByFocus = (focusPid >= 0 && pid !== focusPid);
       const hiVal = hiddenByFocus ? -1.0 : ((ti === hiTri) ? 1.0 : ((hiIsl >= 0 && m.islandIDs[ti] === hiIsl && islTotal > 1) ? 0.25 : 0.0));
       let fn = [0, 0, 1];
@@ -4653,43 +4860,51 @@
     const lPos = [], lExp = [], lFlat = [], lCol = [], flatScale = 3.2;
     const hasPeaks = Boolean(m.peakReliefPct > 0 && m.cornerPeakZ && m.cornerPeakZ.length === m.triangles.length * 3);
     const partOffsets = getPartOffsetsById();
+    const islOffsets = getActiveIslandOffsets(m);
     const pids = m.partIDs;
+    const iids = m.islandIDs;
     const focusPid = (state.assembly && state.assembly.focusPartId >= 0) ? state.assembly.focusPartId : -1;
 
-    const edgeToCornerUV = new Map();
-    const edgeToPartId = new Map();
+    // Track per-island occurrences of each edge so exploded seam sections each carry their own orange seam outline!
+    const edgeOccurrences = new Map();
     for (let ti = 0; ti < m.triangles.length; ti++) {
+      if (m.capFlags && m.capFlags[ti]) continue;
       const t = m.triangles[ti], b = ti*6, zb = ti*3;
       const pid = pids ? pids[ti] : 0;
+      const iid = iids ? iids[ti] : 0;
       for (const [c0, c1] of [[0,1],[1,2],[2,0]]) {
         const ek = edgeKey(t[c0], t[c1]);
-        if (!edgeToPartId.has(ek)) edgeToPartId.set(ek, pid);
-        if (!edgeToCornerUV.has(ek)) {
-          edgeToCornerUV.set(ek, [
-            t[c0], [m.cornerUVs[b+c0*2], m.cornerUVs[b+c0*2+1], hasPeaks ? m.cornerPeakZ[zb+c0] : 0],
-            t[c1], [m.cornerUVs[b+c1*2], m.cornerUVs[b+c1*2+1], hasPeaks ? m.cornerPeakZ[zb+c1] : 0]
-          ]);
+        let list = edgeOccurrences.get(ek);
+        if (!list) { list = []; edgeOccurrences.set(ek, list); }
+        if (!list.some((rec) => rec.pid === pid && rec.iid === iid)) {
+          list.push({
+            pid, iid,
+            v0: t[c0], uv0: [m.cornerUVs[b+c0*2], m.cornerUVs[b+c0*2+1], hasPeaks ? m.cornerPeakZ[zb+c0] : 0],
+            v1: t[c1], uv1: [m.cornerUVs[b+c1*2], m.cornerUVs[b+c1*2+1], hasPeaks ? m.cornerPeakZ[zb+c1] : 0]
+          });
         }
       }
     }
 
     const pushEdges = (edges, r, g, b) => {
       for (const ek of edges) {
-        const pid = edgeToPartId.get(ek) ?? 0;
-        if (focusPid >= 0 && pid !== focusPid) continue;
-        const off = partOffsets.get(pid) || [0, 0, 0];
+        const occs = edgeOccurrences.get(ek);
         const [u, v] = parseEdge(ek), p0 = m.positions[u], p1 = m.positions[v];
-        const cuv = edgeToCornerUV.get(ek);
-        let f0 = [p0[0],p0[1],p0[2]], f1 = [p1[0],p1[1],p1[2]];
-        if (cuv) {
-          const uv0 = cuv[0]===u ? cuv[1] : cuv[3], uv1 = cuv[0]===v ? cuv[1] : cuv[3];
-          f0 = [(uv0[0]-0.5)*flatScale, (uv0[1]-0.5)*flatScale, uv0[2]*flatScale];
-          f1 = [(uv1[0]-0.5)*flatScale, (uv1[1]-0.5)*flatScale, uv1[2]*flatScale];
+        if (!occs || !occs.length) continue;
+        for (const rec of occs) {
+          if (focusPid >= 0 && rec.pid !== focusPid) continue;
+          const pOff = partOffsets.get(rec.pid) || [0, 0, 0];
+          const iOff = islOffsets.get(rec.iid) || [0, 0, 0];
+          const off = [pOff[0] + iOff[0], pOff[1] + iOff[1], pOff[2] + iOff[2]];
+          const uv0 = rec.v0 === u ? rec.uv0 : rec.uv1;
+          const uv1 = rec.v0 === v ? rec.uv0 : rec.uv1;
+          const f0 = [(uv0[0]-0.5)*flatScale, (uv0[1]-0.5)*flatScale, uv0[2]*flatScale];
+          const f1 = [(uv1[0]-0.5)*flatScale, (uv1[1]-0.5)*flatScale, uv1[2]*flatScale];
+          lPos.push(p0[0],p0[1],p0[2], p1[0],p1[1],p1[2]);
+          lExp.push(off[0],off[1],off[2], off[0],off[1],off[2]);
+          lFlat.push(f0[0],f0[1],f0[2], f1[0],f1[1],f1[2]);
+          lCol.push(r,g,b, r,g,b);
         }
-        lPos.push(p0[0],p0[1],p0[2], p1[0],p1[1],p1[2]);
-        lExp.push(off[0],off[1],off[2], off[0],off[1],off[2]);
-        lFlat.push(f0[0],f0[1],f0[2], f1[0],f1[1],f1[2]);
-        lCol.push(r,g,b, r,g,b);
       }
     };
     if (document.getElementById('ovSeams').checked) pushEdges(m.seamEdges, 1.0, 0.48, 0.14);
@@ -4720,21 +4935,33 @@
         // Normal arrow on the sheet
         const arrowLen = Math.max(0.18, Math.min(sp.halfU, sp.halfV) * 0.45);
         pushWorldSeg(sp.point, add3(sp.point, scale3(nP, arrowLen)), 0.25, 1.0, 0.58);
-        // Live glowing localized intersection / crease-snapped cut line ONLY inside the resized sheet!
-        const focusOff = (focusPid >= 0 && partOffsets.has(focusPid)) ? partOffsets.get(focusPid) : [0, 0, 0];
-        const previewPoint = sub3(sp.point, focusOff);
+        // Live glowing localized cut line tested per-part in each separated model's actual visual space!
+        const { explodeFactor } = getEffectiveMorphStages();
         const sb = { pU: sp.pU, pV: sp.pV, halfU: sp.halfU, halfV: sp.halfV };
-        const cutPrev = computePlaneCutPreview(m, previewPoint, nP, { snapToCrease: state.slicePlane.snapToCrease, partFilter: focusPid, sheetBounds: sb });
         const lineCol = state.slicePlane.snapToCrease ? [0.22, 1.0, 0.55] : [1.0, 0.24, 0.62];
-        for (const [pa, pb] of cutPrev.segments) {
-          pushWorldSeg(pa, pb, lineCol[0], lineCol[1], lineCol[2], focusOff);
+        let totalHits = 0;
+        const asmParts = (state.assembly && state.assembly.parts && state.assembly.parts.length) ? state.assembly.parts : null;
+        if (asmParts) {
+          for (const part of asmParts) {
+            if (focusPid >= 0 && part.id !== focusPid) continue;
+            const pOff = getPartExplodeOffset(part);
+            const visOff = scale3(pOff, explodeFactor);
+            const localPt = sub3(sp.point, visOff);
+            const cutPrev = computePlaneCutPreview(part.mesh, localPt, nP, { snapToCrease: state.slicePlane.snapToCrease, partFilter: -1, sheetBounds: sb });
+            totalHits += cutPrev.hitCount;
+            for (const [pa, pb] of cutPrev.segments) pushWorldSeg(pa, pb, lineCol[0], lineCol[1], lineCol[2], pOff);
+          }
+        } else {
+          const cutPrev = computePlaneCutPreview(m, sp.point, nP, { snapToCrease: state.slicePlane.snapToCrease, partFilter: focusPid, sheetBounds: sb });
+          totalHits = cutPrev.hitCount;
+          for (const [pa, pb] of cutPrev.segments) pushWorldSeg(pa, pb, lineCol[0], lineCol[1], lineCol[2], [0, 0, 0]);
         }
         const badgeEl = document.getElementById('sliceHitBadge');
         if (badgeEl) {
-          badgeEl.textContent = cutPrev.hitCount > 0
-            ? (state.slicePlane.snapToCrease ? `Crease Cut: ${cutPrev.hitCount} edges` : `Plane Cut: ${cutPrev.hitCount} segs`)
-            : 'Move sheet to bisect model';
-          badgeEl.className = cutPrev.hitCount > 0 ? 'badge ok' : 'badge';
+          badgeEl.textContent = totalHits > 0
+            ? (state.slicePlane.snapToCrease ? `Crease Cut: ${totalHits} edges` : `Plane Cut: ${totalHits} segs`)
+            : 'Move sheet onto a model';
+          badgeEl.className = totalHits > 0 ? 'badge ok' : 'badge';
         }
       }
     }
@@ -5376,7 +5603,21 @@
     uvCtx.strokeStyle = 'rgba(255,255,255,0.06)'; uvCtx.lineWidth = dpr;
     for (let i = 0; i <= 8; i++) { const p = (i/8)*sz; uvCtx.beginPath(); uvCtx.moveTo(ox+p,oy); uvCtx.lineTo(ox+p,oy+sz); uvCtx.stroke(); uvCtx.beginPath(); uvCtx.moveTo(ox,oy+p); uvCtx.lineTo(ox+sz,oy+p); uvCtx.stroke(); }
     const showTex = document.getElementById('ovTex').checked;
+    const showColorBook = Boolean(document.getElementById('ovColorBook') && document.getElementById('ovColorBook').checked);
+    if (showColorBook && state.f2 && state.f2.canvas && !showTex) {
+      uvCtx.save();
+      uvCtx.globalAlpha = state.f2.opacity ?? 0.82;
+      uvCtx.drawImage(state.f2.canvas, ox, oy, sz, sz);
+      uvCtx.restore();
+    }
     if (showTex && state.paintedImgEl) uvCtx.drawImage(state.paintedImgEl, ox, oy, sz, sz);
+    if (showColorBook && state.f2 && state.f2.canvas && showTex) {
+      uvCtx.save();
+      uvCtx.globalCompositeOperation = 'multiply';
+      uvCtx.globalAlpha = state.f2.opacity ?? 0.72;
+      uvCtx.drawImage(state.f2.canvas, ox, oy, sz, sz);
+      uvCtx.restore();
+    }
     if (!m || !d) { uvCtx.restore(); return; }
 
     const heatColors = ['rgba(46,204,113,0.44)', 'rgba(241,196,15,0.50)', 'rgba(231,76,60,0.58)', 'rgba(52,152,219,0.50)'];
@@ -5428,6 +5669,30 @@
       const bx=ox+state.sync.uv2D[0]*sz, by=oy+(1-state.sync.uv2D[1])*sz;
       uvCtx.strokeStyle = '#fde047'; uvCtx.lineWidth = 2*dpr; uvCtx.beginPath(); uvCtx.arc(bx, by, 7*dpr, 0, Math.PI*2);
       uvCtx.moveTo(bx-12*dpr, by); uvCtx.lineTo(bx+12*dpr, by); uvCtx.moveTo(bx, by-12*dpr); uvCtx.lineTo(bx, by+12*dpr); uvCtx.stroke();
+    }
+    // Flow 3: Seam Continuation Ghost highlight on matching partner seam edge + ghost cursor
+    if (state.f3 && state.f3.seamGhost && state.f3.activePair && !m.isUnseamed) {
+      const ap = state.f3.activePair;
+      uvCtx.save();
+      uvCtx.strokeStyle = '#22d3ee';
+      uvCtx.lineWidth = 3.2 * dpr;
+      uvCtx.shadowColor = '#22d3ee';
+      uvCtx.shadowBlur = 8 * dpr;
+      uvCtx.beginPath();
+      uvCtx.moveTo(ox + ap.segA[0][0]*sz, oy + (1 - ap.segA[0][1])*sz);
+      uvCtx.lineTo(ox + ap.segA[1][0]*sz, oy + (1 - ap.segA[1][1])*sz);
+      uvCtx.moveTo(ox + ap.segB[0][0]*sz, oy + (1 - ap.segB[0][1])*sz);
+      uvCtx.lineTo(ox + ap.segB[1][0]*sz, oy + (1 - ap.segB[1][1])*sz);
+      uvCtx.stroke();
+      const gx = ox + ap.partnerUV[0]*sz, gy = oy + (1 - ap.partnerUV[1])*sz;
+      uvCtx.setLineDash([4*dpr, 3*dpr]);
+      uvCtx.beginPath(); uvCtx.arc(gx, gy, 10*dpr, 0, Math.PI*2); uvCtx.stroke();
+      uvCtx.setLineDash([]);
+      uvCtx.fillStyle = '#22d3ee';
+      uvCtx.font = `700 ${Math.round(10*dpr)}px system-ui,sans-serif`;
+      uvCtx.textAlign = 'center';
+      uvCtx.fillText('Seam Ghost', gx, gy - 14*dpr);
+      uvCtx.restore();
     }
     if (state.showAssemblyLabels) {
       uvCtx.fillStyle = '#ffffff'; uvCtx.font = `700 ${Math.round(12*dpr)}px sans-serif`; uvCtx.textAlign = 'center';
@@ -5614,14 +5879,45 @@
     syncAllUI(); uploadMeshBuffers(); uploadLineBuffers(); render2DUV();
   };
 
-  // Wrap <-> Unwrap Animation controls
+  // Wrap <-> Unwrap Animation controls + Exploded Seam View toggle
   const slMorph = document.getElementById('slMorph'), lblMorph = document.getElementById('lblMorph'), btnAnim = document.getElementById('btnAnimUnwrap');
-  slMorph.oninput = (e) => { state.animPlaying = false; state.morph = (+e.target.value) / 100; lblMorph.textContent = `${e.target.value}%`; btnAnim.textContent = state.morph > 0.5 ? '▶ Animate Wrap' : '▶ Animate Unwrap'; };
+  const btnExplodeView = document.getElementById('btnExplodeView');
+  slMorph.oninput = (e) => {
+    state.animPlaying = false;
+    state.morph = (+e.target.value) / 100;
+    lblMorph.textContent = `${e.target.value}%`;
+    btnAnim.textContent = state.morph > 0.5 ? '▶ Wrap' : '▶ Unwrap';
+    refreshExplodeBuffersOnly();
+  };
   btnAnim.onclick = () => {
+    if (state.mesh && state.mesh.isUnseamed) {
+      applyLayoutAndUnwrap(true);
+      showToast('Auto-wrapped first so you can watch the 3-stage unwrap animation!');
+    }
     state.animDir = state.morph >= 0.95 ? -1 : 1;
     state.animPlaying = true;
     btnAnim.textContent = state.animDir > 0 ? 'Unwrapping...' : 'Wrapping...';
+    refreshExplodeBuffersOnly();
   };
+  if (btnExplodeView) {
+    btnExplodeView.onclick = () => {
+      if (state.mesh && state.mesh.isUnseamed) {
+        if (state.maxPieces < 2) { state.maxPieces = 3; document.getElementById('slMaxPieces').value = 3; document.getElementById('lblMaxPieces').textContent = '3 pieces'; }
+        applyLayoutAndUnwrap(true);
+      }
+      state.seamExplodePreview = !state.seamExplodePreview;
+      btnExplodeView.classList.toggle('active', state.seamExplodePreview);
+      if (state.seamExplodePreview && state.morph > 0.35) {
+        state.morph = 0; slMorph.value = 0; lblMorph.textContent = '0%'; btnAnim.textContent = '▶ Unwrap';
+      }
+      refreshExplodeBuffersOnly();
+      if (state.seamExplodePreview && !hasExplodableSeamIslands(state.mesh) && !(state.assembly && state.assembly.slices.length)) {
+        showToast('Exploded View needs 2+ seam sections — increase Max Pieces or add a seam cut!');
+      } else {
+        showToast(state.seamExplodePreview ? 'Exploded View ON — each seam section stands away from the model!' : 'Exploded View OFF');
+      }
+    };
+  }
 
   document.getElementById('btnSnapToggle').onclick = (e) => {
     state.snapEnabled = !state.snapEnabled;
@@ -6539,6 +6835,7 @@
     }
     ctx.restore();
     syncPaintTextureToGPU();
+    if (typeof renderDetailLoupe === 'function' && state.f5 && state.f5.loupeOpen) renderDetailLoupe();
   }
 
   function ensurePaintCanvas(autoShowTex = false) {
@@ -6992,6 +7289,14 @@
     } else {
       drawSpot(uvPt);
     }
+    // Flow 3: Seam Continuation Ghost Auto-Bleed across matched seam edge
+    if (state.f3 && state.f3.seamGhost && state.mesh && !state.mesh.isUnseamed && typeof findNearestSeamPartner === 'function') {
+      const partner = findNearestSeamPartner(state.mesh, uvPt, Math.max(0.014, (rad * 1.45) / sz));
+      if (partner && partner.partnerUV) {
+        state.f3.activePair = partner;
+        drawSpot(partner.partnerUV);
+      }
+    }
     if (p.symX && state.mesh) {
       const pos3 = hit3D || (state.sync && state.sync.pos3D);
       if (pos3) {
@@ -7131,10 +7436,13 @@
 
   // ===== Raycast (3-Stage Morph & Part-Explode Aware: Works Whole, Separated, Focused, or Flat!) =====
   function getEasedMorph() { return getEffectiveMorphStages().flattenFactor; }
-  function getMorphedTriVerts(m, ti, em, explodeFactor = 0, partOffsets = null) {
+  function getMorphedTriVerts(m, ti, em, explodeFactor = 0, partOffsets = null, islOffsets = null) {
     const [i0, i1, i2] = m.triangles[ti];
     const pid = m.partIDs ? m.partIDs[ti] : 0;
-    const off = (partOffsets && explodeFactor > 1e-4) ? scale3(partOffsets.get(pid) || [0, 0, 0], explodeFactor) : [0, 0, 0];
+    const iid = m.islandIDs ? m.islandIDs[ti] : 0;
+    const pOff = partOffsets ? (partOffsets.get(pid) || [0, 0, 0]) : [0, 0, 0];
+    const iOff = (islOffsets && !(m.capFlags && m.capFlags[ti])) ? (islOffsets.get(iid) || [0, 0, 0]) : [0, 0, 0];
+    const off = (explodeFactor > 1e-4) ? scale3([pOff[0] + iOff[0], pOff[1] + iOff[1], pOff[2] + iOff[2]], explodeFactor) : [0, 0, 0];
     const p0 = add3(m.positions[i0], off), p1 = add3(m.positions[i1], off), p2 = add3(m.positions[i2], off);
     if (em <= 1e-4) return [p0, p1, p2];
     const flatScale = 3.2, b = ti * 6, zb = ti * 3;
@@ -7153,12 +7461,13 @@
     const orig = unproj(-1), dir = norm3(sub3(unproj(1), orig));
     const { explodeFactor, flattenFactor } = getEffectiveMorphStages();
     const partOffsets = getPartOffsetsById();
+    const islOffsets = getActiveIslandOffsets(m);
     const focusPid = (state.assembly && state.assembly.focusPartId >= 0) ? state.assembly.focusPartId : -1;
     let bestT = Infinity, bestHit = null;
     for (let ti = 0; ti < m.triangles.length; ti++) {
       if (focusPid >= 0 && m.partIDs && m.partIDs[ti] !== focusPid) continue;
       const [i0,i1,i2] = m.triangles[ti];
-      const [v0,v1,v2] = getMorphedTriVerts(m, ti, flattenFactor, explodeFactor, partOffsets);
+      const [v0,v1,v2] = getMorphedTriVerts(m, ti, flattenFactor, explodeFactor, partOffsets, islOffsets);
       const e1=sub3(v1,v0), e2=sub3(v2,v0), h=cross3(dir,e2), a=dot3(e1,h); if (Math.abs(a)<1e-7) continue;
       const f=1/a, s=sub3(orig,v0), u=f*dot3(s,h); if (u<0||u>1) continue;
       const q=cross3(s,e1), v=f*dot3(dir,q); if (v<0||u+v>1) continue;
@@ -7588,6 +7897,22 @@
         return;
       }
     }
+    if (state.activeFlow === 'f4' && state.f4 && state.f4.decalType && state.f4.decalType !== 'none') {
+      const hitD = raycast3D(e.clientX, e.clientY);
+      if (hitD) {
+        state.sync = hitD; updateSyncBadges();
+        if (typeof stamp3DDecalAt === 'function') stamp3DDecalAt(hitD);
+        return;
+      }
+    }
+    if (state.activeFlow === 'f5' && state.f5 && state.f5.loupeActive) {
+      const hitL = raycast3D(e.clientX, e.clientY);
+      if (hitL) {
+        state.sync = hitL; updateSyncBadges();
+        if (typeof openDetailLoupeAt === 'function') openDetailLoupeAt(hitL.uv2D);
+        return;
+      }
+    }
     if (isRotatingMode()) return;
 
     const rect = canvas.getBoundingClientRect(), sp = [e.clientX - rect.left, e.clientY - rect.top];
@@ -7979,6 +8304,11 @@
 
   uvCanvas.addEventListener('pointermove', (e) => {
     const uvPt = clientToUV(e.clientX, e.clientY); if (!uvPt) return;
+    if (state.f3 && state.f3.seamGhost && state.mesh && !state.mesh.isUnseamed && typeof findNearestSeamPartner === 'function') {
+      state.f3.activePair = findNearestSeamPartner(state.mesh, uvPt, 0.032);
+    } else if (state.f3) {
+      state.f3.activePair = null;
+    }
     if (uvPainting && (state.tool.id === 'paint' || state.tool.id === 'paintErase')) {
       const hit2d = hitTest2DUV(uvPt); if (hit2d) state.sync = hit2d;
       stampPaintAtUV(uvPt, hit2d ? hit2d.pos3D : null, e.pressure || 1.0, state.tool.id === 'paintErase', false);
@@ -8040,10 +8370,10 @@
     }
 
     if (state.animPlaying) {
-      const hasSlices = state.assembly && state.assembly.slices.length > 0;
-      state.morph += state.animDir * dt * (hasSlices ? 0.42 : 0.65);
+      const hasExplode = (state.assembly && state.assembly.slices.length > 0) || hasExplodableSeamIslands(state.mesh);
+      state.morph += state.animDir * dt * (hasExplode ? 0.36 : 0.65);
       if (state.morph >= 1) { state.morph = 1; state.animPlaying = false; btnAnim.textContent = '▶ Wrap'; }
-      else if (state.morph <= 0) { state.morph = 0; state.animPlaying = false; btnAnim.textContent = '▶ Unwrap'; }
+      else if (state.morph <= 0) { state.morph = 0; state.animPlaying = false; btnAnim.textContent = '▶ Unwrap'; refreshExplodeBuffersOnly(); }
       const pct = Math.round(state.morph * 100);
       slMorph.value = pct; lblMorph.textContent = `${pct}%`;
     }
@@ -8212,6 +8542,1168 @@
     }
     requestAnimationFrame(render);
   }
+
+  // ============================================================================
+  // ===== GUIDED PAINTING FLOWS ENGINE (Flows 1–5 + Exploded Seam Animation) ====
+  // ============================================================================
+  function ensureUnwrappedForFlow(minPieces = 1) {
+    if (!state.mesh) return;
+    if (state.mesh.isUnseamed) {
+      if (minPieces > state.maxPieces) {
+        state.maxPieces = minPieces;
+        const slMP = document.getElementById('slMaxPieces');
+        const lblMP = document.getElementById('lblMaxPieces');
+        if (slMP) slMP.value = minPieces;
+        if (lblMP) lblMP.textContent = `${minPieces} piece${minPieces === 1 ? '' : 's'}`;
+      }
+      applyLayoutAndUnwrap(true);
+    }
+  }
+
+  // ----- FLOW 1: Camera-Projected 2D Canvas ("Freeze & Paint") -----
+  const f1Overlay = document.getElementById('f1Overlay');
+  const f1SnapCanvas = document.getElementById('f1SnapCanvas');
+  const f1PaintCanvas = document.getElementById('f1PaintCanvas');
+  let f1EraseMode = false;
+
+  function f1FreezeView() {
+    if (!state.mesh) return;
+    ensureUnwrappedForFlow(1);
+    ensurePaintCanvas(true);
+    const rect = canvas.getBoundingClientRect();
+    const w = Math.max(16, Math.floor(rect.width)), h = Math.max(16, Math.floor(rect.height));
+    f1SnapCanvas.width = w; f1SnapCanvas.height = h;
+    f1PaintCanvas.width = w; f1PaintCanvas.height = h;
+    const sctx = f1SnapCanvas.getContext('2d');
+    sctx.clearRect(0, 0, w, h);
+    sctx.drawImage(canvas, 0, 0, w, h);
+    f1SnapCanvas.style.opacity = String((+document.getElementById('f1Onion').value || 80) / 100);
+    const pctx = f1PaintCanvas.getContext('2d');
+    pctx.clearRect(0, 0, w, h);
+    const { mvp } = getMats();
+    const eye = getCameraEye();
+    const { explodeFactor, flattenFactor } = getEffectiveMorphStages();
+    state.f1.frozen = true;
+    state.f1.frozenCam = { mvp: new Float32Array(mvp), eye: [...eye], w, h, explodeFactor, flattenFactor };
+    f1Overlay.style.display = 'block';
+    showToast('Camera frozen! Paint crisp undistorted 2D art, then click Project onto 3D.');
+    if (state.activeFlow === 'f1' && state.flowStage.f1 < 3) { state.flowStage.f1 = 3; renderGuidedFlowUI(); }
+  }
+
+  function f1Unfreeze() {
+    state.f1.frozen = false;
+    state.f1.frozenCam = null;
+    f1Overlay.style.display = 'none';
+  }
+
+  function f1ProjectAndBake() {
+    if (!state.mesh || !state.f1.frozenCam) { showToast('Freeze a 3D camera view first!'); return; }
+    const { mvp, eye, w, h, explodeFactor, flattenFactor } = state.f1.frozenCam;
+    const pctx = f1PaintCanvas.getContext('2d');
+    const paintImg = pctx.getImageData(0, 0, w, h).data;
+    // Quick check if anything was painted
+    let anyPainted = false;
+    for (let i = 3; i < paintImg.length; i += 4) { if (paintImg[i] > 4) { anyPainted = true; break; } }
+    if (!anyPainted) { showToast('Paint something on the frozen 2D canvas first!'); return; }
+
+    const m = state.mesh;
+    const p = ensurePaintCanvas(true);
+    const ly = p.layers[p.activeLayerIdx] || p.layers[0];
+    const sz = p.res;
+    const lyImg = ly.ctx.getImageData(0, 0, sz, sz);
+    const dst = lyImg.data;
+    const partOffsets = getPartOffsetsById();
+    const islOffsets = getActiveIslandOffsets(m);
+
+    // 1. Build a compact 256x256 depth buffer so occluded back faces never get painted through
+    const zw = 256, zh = 256;
+    const zBuf = new Float32Array(zw * zh);
+    zBuf.fill(Infinity);
+    const projScreen = (wp) => {
+      const cx = mvp[0]*wp[0] + mvp[4]*wp[1] + mvp[8]*wp[2] + mvp[12];
+      const cy = mvp[1]*wp[0] + mvp[5]*wp[1] + mvp[9]*wp[2] + mvp[13];
+      const cz = mvp[2]*wp[0] + mvp[6]*wp[1] + mvp[10]*wp[2] + mvp[14];
+      const cw = mvp[3]*wp[0] + mvp[7]*wp[1] + mvp[11]*wp[2] + mvp[15];
+      if (cw <= 0.05) return null;
+      const ndcX = cx / cw, ndcY = cy / cw, ndcZ = cz / cw;
+      return [(ndcX * 0.5 + 0.5) * w, (1 - (ndcY * 0.5 + 0.5)) * h, ndcZ];
+    };
+
+    const triCache = [];
+    for (let ti = 0; ti < m.triangles.length; ti++) {
+      if (m.capFlags && m.capFlags[ti]) continue;
+      const [v0, v1, v2] = getMorphedTriVerts(m, ti, flattenFactor, explodeFactor, partOffsets, islOffsets);
+      const s0 = projScreen(v0), s1 = projScreen(v1), s2 = projScreen(v2);
+      if (!s0 || !s1 || !s2) continue;
+      const cr = cross3(sub3(v1, v0), sub3(v2, v0));
+      const nLen = len3(cr);
+      if (nLen < 1e-8) continue;
+      const n = scale3(cr, 1 / nLen);
+      const ctr = scale3(add3(add3(v0, v1), v2), 1 / 3);
+      const viewDir = norm3(sub3(eye, ctr));
+      const facing = dot3(n, viewDir);
+      // Rasterize into z-buffer for all front-facing tris
+      if (facing > 0.0) {
+        const x0 = (s0[0] / w) * zw, y0 = (s0[1] / h) * zh;
+        const x1 = (s1[0] / w) * zw, y1 = (s1[1] / h) * zh;
+        const x2 = (s2[0] / w) * zw, y2 = (s2[1] / h) * zh;
+        const area = (x1 - x0) * (y2 - y0) - (x2 - x0) * (y1 - y0);
+        if (Math.abs(area) > 1e-5) {
+          const minX = Math.max(0, Math.floor(Math.min(x0, x1, x2))), maxX = Math.min(zw - 1, Math.ceil(Math.max(x0, x1, x2)));
+          const minY = Math.max(0, Math.floor(Math.min(y0, y1, y2))), maxY = Math.min(zh - 1, Math.ceil(Math.max(y0, y1, y2)));
+          for (let py = minY; py <= maxY; py++) {
+            for (let px = minX; px <= maxX; px++) {
+              const w0 = ((x1 - px) * (y2 - py) - (x2 - px) * (y1 - py)) / area;
+              const w1 = ((x2 - px) * (y0 - py) - (x0 - px) * (y2 - py)) / area;
+              const w2 = 1 - w0 - w1;
+              if (w0 >= -0.02 && w1 >= -0.02 && w2 >= -0.02) {
+                const z = w0 * s0[2] + w1 * s1[2] + w2 * s2[2];
+                const idx = py * zw + px;
+                if (z < zBuf[idx]) zBuf[idx] = z;
+              }
+            }
+          }
+        }
+      }
+      if (facing > 0.12) triCache.push({ ti, v0, v1, v2, facing });
+    }
+
+    // 2. Project painted pixels cleanly onto every visible UV texel
+    let paintedTexels = 0;
+    for (const rec of triCache) {
+      const { ti, v0, v1, v2, facing } = rec;
+      const b = ti * 6;
+      const ux0 = m.cornerUVs[b] * sz, uy0 = (1 - m.cornerUVs[b + 1]) * sz;
+      const ux1 = m.cornerUVs[b + 2] * sz, uy1 = (1 - m.cornerUVs[b + 3]) * sz;
+      const ux2 = m.cornerUVs[b + 4] * sz, uy2 = (1 - m.cornerUVs[b + 5]) * sz;
+      const areaUV = (ux1 - ux0) * (uy2 - uy0) - (ux2 - ux0) * (uy1 - uy0);
+      if (Math.abs(areaUV) < 0.05) continue;
+      const minX = Math.max(0, Math.floor(Math.min(ux0, ux1, ux2))), maxX = Math.min(sz - 1, Math.ceil(Math.max(ux0, ux1, ux2)));
+      const minY = Math.max(0, Math.floor(Math.min(uy0, uy1, uy2))), maxY = Math.min(sz - 1, Math.ceil(Math.max(uy0, uy1, uy2)));
+      const edgeFade = Math.max(0, Math.min(1, (facing - 0.12) / 0.35));
+      for (let py = minY; py <= maxY; py++) {
+        for (let px = minX; px <= maxX; px++) {
+          const w0 = ((ux1 - px) * (uy2 - py) - (ux2 - px) * (uy1 - py)) / areaUV;
+          const w1 = ((ux2 - px) * (uy0 - py) - (ux0 - px) * (uy2 - py)) / areaUV;
+          const w2 = 1 - w0 - w1;
+          if (w0 < -0.02 || w1 < -0.02 || w2 < -0.02) continue;
+          const wp = [
+            v0[0]*w0 + v1[0]*w1 + v2[0]*w2,
+            v0[1]*w0 + v1[1]*w1 + v2[1]*w2,
+            v0[2]*w0 + v1[2]*w1 + v2[2]*w2
+          ];
+          const sp = projScreen(wp);
+          if (!sp) continue;
+          const sx = Math.round(sp[0]), sy = Math.round(sp[1]);
+          if (sx < 0 || sx >= w || sy < 0 || sy >= h) continue;
+          const zx = Math.min(zw - 1, Math.max(0, Math.floor((sx / w) * zw)));
+          const zy = Math.min(zh - 1, Math.max(0, Math.floor((sy / h) * zh)));
+          if (sp[2] > zBuf[zy * zw + zx] + 0.02) continue; // Occluded behind front surface
+          const pi = (sy * w + sx) * 4;
+          const pa = (paintImg[pi + 3] / 255) * edgeFade;
+          if (pa <= 0.01) continue;
+          const di = (py * sz + px) * 4;
+          const invA = 1 - pa;
+          dst[di] = Math.round(paintImg[pi] * pa + dst[di] * invA);
+          dst[di + 1] = Math.round(paintImg[pi + 1] * pa + dst[di + 1] * invA);
+          dst[di + 2] = Math.round(paintImg[pi + 2] * pa + dst[di + 2] * invA);
+          dst[di + 3] = Math.min(255, Math.round(dst[di + 3] + pa * (255 - dst[di + 3])));
+          paintedTexels++;
+        }
+      }
+    }
+    ly.ctx.putImageData(lyImg, 0, 0);
+    p.hasStrokes = true;
+    compositePaintLayers();
+    const ovT = document.getElementById('ovTex'), ovH = document.getElementById('ovHeat');
+    if (ovT) ovT.checked = true;
+    if (ovH) ovH.checked = false;
+    f1Unfreeze();
+    render2DUV();
+    showToast(`Projected crisp 2D artwork onto 3D skin (${paintedTexels.toLocaleString()} texels)! Rotate & repeat.`);
+    if (state.activeFlow === 'f1') { state.flowStage.f1 = 4; renderGuidedFlowUI(); }
+  }
+
+  // Wire Flow 1 Overlay Painting & Toolbar
+  if (f1PaintCanvas) {
+    const f1DrawAt = (pt, prev) => {
+      const ctx = f1PaintCanvas.getContext('2d');
+      const sz = +document.getElementById('f1Size').value || 14;
+      ctx.save();
+      ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+      ctx.lineWidth = sz;
+      if (f1EraseMode) {
+        ctx.globalCompositeOperation = 'destination-out';
+        ctx.strokeStyle = 'rgba(0,0,0,1)';
+      } else {
+        ctx.strokeStyle = document.getElementById('f1Color').value || '#ef4444';
+      }
+      ctx.beginPath();
+      if (prev) { ctx.moveTo(prev[0], prev[1]); ctx.lineTo(pt[0], pt[1]); }
+      else { ctx.moveTo(pt[0], pt[1]); ctx.lineTo(pt[0] + 0.1, pt[1] + 0.1); }
+      ctx.stroke();
+      ctx.restore();
+    };
+    const f1ClientPt = (e) => {
+      const r = f1PaintCanvas.getBoundingClientRect();
+      return [(e.clientX - r.left) * (f1PaintCanvas.width / r.width), (e.clientY - r.top) * (f1PaintCanvas.height / r.height)];
+    };
+    f1PaintCanvas.addEventListener('pointerdown', (e) => {
+      e.preventDefault(); try { f1PaintCanvas.setPointerCapture(e.pointerId); } catch (_) {}
+      state.f1.painting = true;
+      const pt = f1ClientPt(e);
+      state.f1.lastPt = pt;
+      f1DrawAt(pt, null);
+    });
+    f1PaintCanvas.addEventListener('pointermove', (e) => {
+      if (!state.f1.painting) return;
+      e.preventDefault();
+      const pt = f1ClientPt(e);
+      f1DrawAt(pt, state.f1.lastPt);
+      state.f1.lastPt = pt;
+    });
+    const endF1 = () => { state.f1.painting = false; state.f1.lastPt = null; };
+    f1PaintCanvas.addEventListener('pointerup', endF1);
+    f1PaintCanvas.addEventListener('pointercancel', endF1);
+    document.getElementById('f1Onion').oninput = (e) => { f1SnapCanvas.style.opacity = String((+e.target.value) / 100); };
+    document.getElementById('f1BtnErase').onclick = (e) => { f1EraseMode = !f1EraseMode; e.currentTarget.classList.toggle('active', f1EraseMode); };
+    document.getElementById('f1BtnClear').onclick = () => { f1PaintCanvas.getContext('2d').clearRect(0, 0, f1PaintCanvas.width, f1PaintCanvas.height); };
+    document.getElementById('f1BtnProject').onclick = f1ProjectAndBake;
+    document.getElementById('f1BtnCancel').onclick = f1Unfreeze;
+  }
+
+  // ----- FLOW 2: Shaded & Crevice AO "Coloring-Book" 2D Skin Underlay -----
+  function computeVertexCreviceAO(m) {
+    const vc = m.positions.length;
+    const nbrs = Array.from({ length: vc }, () => []);
+    for (const [a, b, c] of m.triangles) {
+      nbrs[a].push(b, c); nbrs[b].push(a, c); nbrs[c].push(a, b);
+    }
+    const ao = new Float32Array(vc);
+    for (let vi = 0; vi < vc; vi++) {
+      const p = m.positions[vi], n = m.normals[vi] || [0, 1, 0];
+      const list = nbrs[vi];
+      if (!list.length) { ao[vi] = 1.0; continue; }
+      let concav = 0, cnt = 0;
+      for (let k = 0; k < list.length; k++) {
+        const q = m.positions[list[k]];
+        const d = sub3(q, p), l = len3(d);
+        if (l < 1e-7) continue;
+        concav += dot3(n, scale3(d, 1 / l));
+        cnt++;
+      }
+      const avgC = cnt ? concav / cnt : 0; // >0 = concave crevice, <0 = convex ridge
+      ao[vi] = Math.max(0.28, Math.min(1.18, 0.94 - avgC * 2.1));
+    }
+    return ao;
+  }
+
+  function bakeColoringBookUnderlay() {
+    if (!state.mesh) return null;
+    ensureUnwrappedForFlow(1);
+    const m = state.mesh;
+    const sz = 1024;
+    const c = state.f2.canvas || document.createElement('canvas');
+    c.width = sz; c.height = sz;
+    const ctx = c.getContext('2d');
+    ctx.clearRect(0, 0, sz, sz);
+    const ao = computeVertexCreviceAO(m);
+    const keyDir = norm3([0.45, 0.78, 0.55]);
+    const rimDir = norm3([-0.55, 0.25, -0.65]);
+    // 1. Shaded + AO fill for every exterior triangle
+    for (let ti = 0; ti < m.triangles.length; ti++) {
+      if (m.capFlags && m.capFlags[ti]) continue;
+      const [i0, i1, i2] = m.triangles[ti];
+      const n0 = m.normals[i0], n1 = m.normals[i1], n2 = m.normals[i2];
+      const tn = norm3([n0[0]+n1[0]+n2[0], n0[1]+n1[1]+n2[1], n0[2]+n1[2]+n2[2]]);
+      const diff = Math.max(0, dot3(tn, keyDir)) * 0.52 + Math.max(0, dot3(tn, rimDir)) * 0.16 + 0.36;
+      const triAO = (ao[i0] + ao[i1] + ao[i2]) / 3;
+      const lum = Math.max(42, Math.min(248, Math.round(diff * triAO * 238)));
+      const b = ti * 6;
+      const x0 = m.cornerUVs[b]*sz, y0 = (1 - m.cornerUVs[b+1])*sz;
+      const x1 = m.cornerUVs[b+2]*sz, y1 = (1 - m.cornerUVs[b+3])*sz;
+      const x2 = m.cornerUVs[b+4]*sz, y2 = (1 - m.cornerUVs[b+5])*sz;
+      ctx.fillStyle = `rgb(${lum},${Math.min(252, lum + 3)},${Math.min(255, lum + 7)})`;
+      ctx.strokeStyle = ctx.fillStyle;
+      ctx.lineWidth = 1.2;
+      ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.lineTo(x2, y2); ctx.closePath();
+      ctx.fill(); ctx.stroke();
+    }
+    // 2. Subtle anatomical feature crease ink lines (dihedral > 28 deg) like a coloring book!
+    if (state.topo && state.topo.e2t) {
+      const triNorms = m.triangles.map(([a, b, c0]) => norm3(cross3(sub3(m.positions[b], m.positions[a]), sub3(m.positions[c0], m.positions[a]))));
+      ctx.strokeStyle = 'rgba(15, 23, 42, 0.42)';
+      ctx.lineWidth = 1.35;
+      ctx.beginPath();
+      for (let ti = 0; ti < m.triangles.length; ti++) {
+        if (m.capFlags && m.capFlags[ti]) continue;
+        const tri = m.triangles[ti], b = ti * 6;
+        for (const [c0, c1] of [[0,1],[1,2],[2,0]]) {
+          const ek = edgeKey(tri[c0], tri[c1]);
+          const adj = state.topo.e2t.get(ek);
+          if (adj && adj.length === 2) {
+            const d = dot3(triNorms[adj[0]], triNorms[adj[1]]);
+            if (d < 0.88) {
+              ctx.moveTo(m.cornerUVs[b + c0*2]*sz, (1 - m.cornerUVs[b + c0*2 + 1])*sz);
+              ctx.lineTo(m.cornerUVs[b + c1*2]*sz, (1 - m.cornerUVs[b + c1*2 + 1])*sz);
+            }
+          }
+        }
+      }
+      ctx.stroke();
+    }
+    state.f2.canvas = c;
+    state.f2.baked = true;
+    state.f2.showUnderlay = true;
+    const ovCB = document.getElementById('ovColorBook');
+    if (ovCB) ovCB.checked = true;
+    const ovH = document.getElementById('ovHeat');
+    if (ovH) ovH.checked = false;
+    if (!state.show2DUV) {
+      state.show2DUV = true;
+      document.getElementById('uvPanel').style.display = 'flex';
+      document.getElementById('btnToggleUV').classList.add('active');
+    }
+    render2DUV();
+    showToast('Coloring-Book 3D Shading & AO Guide baked! (Never included in final export)');
+    return c;
+  }
+
+  // ----- FLOW 3: Seam Continuation Ghost & Auto Seam-Bleed -----
+  function getCachedSeamPairs(m) {
+    if (!m || !state.topo || !m.seamEdges || !m.seamEdges.size) return [];
+    const key = `${m.triangles.length}_${m.seamEdges.size}_${m.cornerUVs[0].toFixed(4)}`;
+    if (m._seamPairsCacheKey === key && m._seamPairsCache) return m._seamPairsCache;
+    const rawPairs = computeSeamPairs(m, state.topo);
+    const flat = [];
+    for (const pair of rawPairs) {
+      for (const seg of pair.segs) {
+        if (seg.a0 && seg.a1 && seg.b0 && seg.b1) {
+          flat.push({ a0: seg.a0, a1: seg.a1, b0: seg.b0, b1: seg.b1, label: pair.label, color: pair.color });
+        }
+      }
+    }
+    m._seamPairsCacheKey = key;
+    m._seamPairsCache = flat;
+    return flat;
+  }
+
+  function findNearestSeamPartner(m, uvPt, maxDistUV = 0.025) {
+    const segs = getCachedSeamPairs(m);
+    if (!segs.length) return null;
+    let best = null, bestD = maxDistUV;
+    const checkSide = (p0, p1, q0, q1, label, color) => {
+      const dx = p1[0] - p0[0], dy = p1[1] - p0[1], l2 = dx*dx + dy*dy;
+      if (l2 < 1e-10) return;
+      const t = Math.max(0, Math.min(1, ((uvPt[0] - p0[0])*dx + (uvPt[1] - p0[1])*dy) / l2));
+      const cx = p0[0] + t*dx, cy = p0[1] + t*dy;
+      const d = Math.hypot(uvPt[0] - cx, uvPt[1] - cy);
+      if (d < bestD) {
+        bestD = d;
+        const partnerUV = [q0[0] + t*(q1[0] - q0[0]), q0[1] + t*(q1[1] - q0[1])];
+        best = { segA: [p0, p1], segB: [q0, q1], partnerUV, label, color, dist: d };
+      }
+    };
+    for (const s of segs) {
+      checkSide(s.a0, s.a1, s.b0, s.b1, s.label, s.color);
+      checkSide(s.b0, s.b1, s.a0, s.a1, s.label, s.color);
+    }
+    return best;
+  }
+
+  // ----- FLOW 4: Zero-Seam 3D Tri-Planar Smart Materials & Crisp 3D Decals -----
+  function hash3D(x, y, z) {
+    const n = Math.sin(x * 127.1 + y * 311.7 + z * 74.7) * 43758.5453123;
+    return n - Math.floor(n);
+  }
+  function valueNoise3D(x, y, z) {
+    const ix = Math.floor(x), iy = Math.floor(y), iz = Math.floor(z);
+    const fx = x - ix, fy = y - iy, fz = z - iz;
+    const ux = fx*fx*(3 - 2*fx), uy = fy*fy*(3 - 2*fy), uz = fz*fz*(3 - 2*fz);
+    const lerp = (a, b, t) => a + (b - a) * t;
+    const c000 = hash3D(ix, iy, iz),     c100 = hash3D(ix+1, iy, iz);
+    const c010 = hash3D(ix, iy+1, iz),   c110 = hash3D(ix+1, iy+1, iz);
+    const c001 = hash3D(ix, iy, iz+1),   c101 = hash3D(ix+1, iy, iz+1);
+    const c011 = hash3D(ix, iy+1, iz+1), c111 = hash3D(ix+1, iy+1, iz+1);
+    return lerp(
+      lerp(lerp(c000, c100, ux), lerp(c010, c110, ux), uy),
+      lerp(lerp(c001, c101, ux), lerp(c011, c111, ux), uy),
+      uz
+    );
+  }
+
+  function evalSmartMaterial3D(pos, norm, aoVal, cfg) {
+    const sc = cfg.scale || 4.5;
+    const cA = hexToRgbTuple(cfg.colA), cB = hexToRgbTuple(cfg.colB);
+    const px = pos[0] * sc, py = pos[1] * sc, pz = pos[2] * sc;
+    // Tri-planar normal blend weights (smooth across every seam!)
+    const wx = Math.pow(Math.abs(norm[0]), 4), wy = Math.pow(Math.abs(norm[1]), 4), wz = Math.pow(Math.abs(norm[2]), 4);
+    const wSum = wx + wy + wz + 1e-6;
+    const bx = wx / wSum, by = wy / wSum, bz = wz / wSum;
+    let t = 0.5;
+    if (cfg.matType === 'scales') {
+      const scale2D = (u, v) => {
+        const row = Math.floor(v * 2.0);
+        const fu = ((u * 2.0 + (row & 1) * 0.5) % 1 + 1) % 1 - 0.5;
+        const fv = ((v * 2.0) % 1 + 1) % 1 - 0.5;
+        const d = Math.hypot(fu * 1.15, fv * 1.25);
+        return Math.max(0, Math.min(1, 1.0 - d * 1.65));
+      };
+      t = scale2D(pz, py) * bx + scale2D(px, pz) * by + scale2D(px, py) * bz;
+    } else if (cfg.matType === 'stripes') {
+      const warp = valueNoise3D(px * 0.6, py * 0.6, pz * 0.6) * 2.4;
+      t = 0.5 + 0.5 * Math.sin((px * 1.4 + py * 0.7 + pz * 1.1 + warp) * 3.14159);
+      t = t > 0.52 ? 1.0 : (t < 0.42 ? 0.0 : (t - 0.42) / 0.10);
+    } else if (cfg.matType === 'camo') {
+      const n1 = valueNoise3D(px * 0.75, py * 0.75, pz * 0.75);
+      const n2 = valueNoise3D(px * 1.8 + 7.1, py * 1.8, pz * 1.8);
+      const v = n1 * 0.7 + n2 * 0.3;
+      t = v < 0.38 ? 0.0 : (v > 0.62 ? 1.0 : 0.48);
+    } else if (cfg.matType === 'speckle') {
+      const sp = hash3D(Math.floor(px * 6), Math.floor(py * 6), Math.floor(pz * 6));
+      t = sp > 0.86 ? 0.08 : (0.78 + valueNoise3D(px, py, pz) * 0.22);
+    } else if (cfg.matType === 'metal') {
+      const grain = (Math.sin(py * 24 + valueNoise3D(px, py, pz) * 3) * 0.5 + 0.5) * 0.35;
+      t = Math.max(0, Math.min(1, 0.35 + grain + (aoVal - 0.85) * 0.8));
+    } else if (cfg.matType === 'stone') {
+      const g = valueNoise3D(px * 1.5, py * 1.5, pz * 1.5) * 0.65 + valueNoise3D(px * 4.2, py * 4.2, pz * 4.2) * 0.35;
+      if (norm[1] > 0.48 && g > 0.45) return [64, 132, 62]; // Top-facing organic moss!
+      t = g;
+    } else if (cfg.matType === 'wood') {
+      const r = Math.hypot(px * 1.2, pz * 1.2) + valueNoise3D(px * 0.8, py * 0.35, pz * 0.8) * 1.2;
+      t = 0.5 + 0.5 * Math.sin(r * 6.5);
+    } else if (cfg.matType === 'cavity') {
+      t = Math.max(0, Math.min(1, (aoVal - 0.45) / 0.65));
+    }
+    return [
+      clamp255(cB[0] + (cA[0] - cB[0]) * t),
+      clamp255(cB[1] + (cA[1] - cB[1]) * t),
+      clamp255(cB[2] + (cA[2] - cB[2]) * t)
+    ];
+  }
+
+  function bakeTriPlanarMaterial() {
+    if (!state.mesh) return;
+    ensureUnwrappedForFlow(1);
+    const m = state.mesh;
+    const p = ensurePaintCanvas(true);
+    const ly = p.layers[p.activeLayerIdx] || p.layers[0];
+    const sz = p.res;
+    const img = ly.ctx.getImageData(0, 0, sz, sz);
+    const dst = img.data;
+    const ao = computeVertexCreviceAO(m);
+    const cfg = state.f4;
+    const alpha = Math.max(0.1, Math.min(1, cfg.strength ?? 0.9));
+    const invA = 1 - alpha;
+    const b = getMeshBounds(m);
+    const invR = 1 / Math.max(0.1, b.radius);
+
+    for (let ti = 0; ti < m.triangles.length; ti++) {
+      if (m.capFlags && m.capFlags[ti]) continue;
+      const [i0, i1, i2] = m.triangles[ti];
+      const p0 = scale3(sub3(m.positions[i0], b.center), invR);
+      const p1 = scale3(sub3(m.positions[i1], b.center), invR);
+      const p2 = scale3(sub3(m.positions[i2], b.center), invR);
+      const n0 = m.normals[i0], n1 = m.normals[i1], n2 = m.normals[i2];
+      const ao0 = ao[i0], ao1 = ao[i1], ao2 = ao[i2];
+      const ub = ti * 6;
+      const ux0 = m.cornerUVs[ub]*sz, uy0 = (1 - m.cornerUVs[ub+1])*sz;
+      const ux1 = m.cornerUVs[ub+2]*sz, uy1 = (1 - m.cornerUVs[ub+3])*sz;
+      const ux2 = m.cornerUVs[ub+4]*sz, uy2 = (1 - m.cornerUVs[ub+5])*sz;
+      const areaUV = (ux1 - ux0)*(uy2 - uy0) - (ux2 - ux0)*(uy1 - uy0);
+      if (Math.abs(areaUV) < 0.04) continue;
+      const minX = Math.max(0, Math.floor(Math.min(ux0, ux1, ux2)) - 1), maxX = Math.min(sz - 1, Math.ceil(Math.max(ux0, ux1, ux2)) + 1);
+      const minY = Math.max(0, Math.floor(Math.min(uy0, uy1, uy2)) - 1), maxY = Math.min(sz - 1, Math.ceil(Math.max(uy0, uy1, uy2)) + 1);
+      for (let py = minY; py <= maxY; py++) {
+        for (let px = minX; px <= maxX; px++) {
+          const w0 = ((ux1 - px)*(uy2 - py) - (ux2 - px)*(uy1 - py)) / areaUV;
+          const w1 = ((ux2 - px)*(uy0 - py) - (ux0 - px)*(uy2 - py)) / areaUV;
+          const w2 = 1 - w0 - w1;
+          if (w0 < -0.05 || w1 < -0.05 || w2 < -0.05) continue;
+          const cw0 = Math.max(0, w0), cw1 = Math.max(0, w1), cw2 = Math.max(0, w2), cs = cw0 + cw1 + cw2 || 1;
+          const b0 = cw0/cs, b1 = cw1/cs, b2 = cw2/cs;
+          const wp = [p0[0]*b0 + p1[0]*b1 + p2[0]*b2, p0[1]*b0 + p1[1]*b1 + p2[1]*b2, p0[2]*b0 + p1[2]*b1 + p2[2]*b2];
+          const wn = norm3([n0[0]*b0 + n1[0]*b1 + n2[0]*b2, n0[1]*b0 + n1[1]*b1 + n2[1]*b2, n0[2]*b0 + n1[2]*b1 + n2[2]*b2]);
+          const wao = ao0*b0 + ao1*b1 + ao2*b2;
+          const [r, g, bl] = evalSmartMaterial3D(wp, wn, wao, cfg);
+          const di = (py * sz + px) * 4;
+          dst[di] = Math.round(r * alpha + dst[di] * invA);
+          dst[di + 1] = Math.round(g * alpha + dst[di + 1] * invA);
+          dst[di + 2] = Math.round(bl * alpha + dst[di + 2] * invA);
+          dst[di + 3] = 255;
+        }
+      }
+    }
+    ly.ctx.putImageData(img, 0, 0);
+    p.hasStrokes = true;
+    compositePaintLayers();
+    const ovT = document.getElementById('ovTex'), ovH = document.getElementById('ovHeat');
+    if (ovT) ovT.checked = true;
+    if (ovH) ovH.checked = false;
+    render2DUV();
+    showToast(`Baked zero-seam 3D Tri-Planar "${cfg.matType}" across the entire model!`);
+  }
+
+  function buildDecalStampCanvas(type, color, textVal) {
+    const c = document.createElement('canvas');
+    c.width = 256; c.height = 256;
+    const ctx = c.getContext('2d');
+    ctx.clearRect(0, 0, 256, 256);
+    ctx.fillStyle = color || '#facc15';
+    ctx.strokeStyle = '#0f172a';
+    ctx.lineWidth = 10;
+    ctx.lineJoin = 'round';
+    if (type === 'star') {
+      ctx.beginPath();
+      for (let i = 0; i < 10; i++) {
+        const a = (i * Math.PI) / 5 - Math.PI / 2;
+        const r = (i & 1) ? 46 : 108;
+        const x = 128 + Math.cos(a) * r, y = 128 + Math.sin(a) * r;
+        if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+      }
+      ctx.closePath(); ctx.fill(); ctx.stroke();
+    } else if (type === 'heart') {
+      ctx.beginPath();
+      ctx.moveTo(128, 212);
+      ctx.bezierCurveTo(35, 145, 28, 65, 80, 48);
+      ctx.bezierCurveTo(108, 38, 128, 68, 128, 86);
+      ctx.bezierCurveTo(128, 68, 148, 38, 176, 48);
+      ctx.bezierCurveTo(228, 65, 221, 145, 128, 212);
+      ctx.closePath(); ctx.fill(); ctx.stroke();
+    } else if (type === 'bolt') {
+      ctx.beginPath();
+      ctx.moveTo(148, 22); ctx.lineTo(66, 134); ctx.lineTo(124, 134);
+      ctx.lineTo(104, 234); ctx.lineTo(194, 114); ctx.lineTo(136, 114);
+      ctx.closePath(); ctx.fill(); ctx.stroke();
+    } else if (type === 'eye') {
+      ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.ellipse(128, 128, 102, 74, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = color || '#f59e0b'; ctx.beginPath(); ctx.arc(128, 128, 54, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#090d16'; ctx.beginPath(); ctx.ellipse(128, 128, 16, 42, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.arc(146, 108, 14, 0, Math.PI * 2); ctx.fill();
+    } else if (type === 'paw') {
+      ctx.beginPath(); ctx.ellipse(128, 162, 54, 42, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      for (const [px, py, rx, ry] of [[68, 96, 22, 28], [108, 72, 22, 28], [148, 72, 22, 28], [188, 96, 22, 28]]) {
+        ctx.beginPath(); ctx.ellipse(px, py, rx, ry, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      }
+    } else if (type === 'target') {
+      for (const [r, col] of [[106, color], [74, '#ffffff'], [44, color], [18, '#0f172a']]) {
+        ctx.fillStyle = col; ctx.beginPath(); ctx.arc(128, 128, r, 0, Math.PI * 2); ctx.fill();
+      }
+    } else if (type === 'text') {
+      ctx.font = '900 118px system-ui,sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.strokeText(textVal || '01', 128, 132);
+      ctx.fillText(textVal || '01', 128, 132);
+    }
+    return c;
+  }
+
+  function stamp3DDecalAt(hit3D) {
+    if (!state.mesh || !hit3D) return;
+    ensureUnwrappedForFlow(1);
+    const m = state.mesh;
+    const p = ensurePaintCanvas(true);
+    const ly = p.layers[p.activeLayerIdx] || p.layers[0];
+    const sz = p.res;
+    const b = getMeshBounds(m);
+    const decalRad = Math.max(0.05, b.radius * (state.f4.decalSize || 0.22));
+    const [i0, i1, i2] = m.triangles[hit3D.triIdx];
+    const N = norm3(cross3(sub3(m.positions[i1], m.positions[i0]), sub3(m.positions[i2], m.positions[i0])));
+    const upRef = Math.abs(N[1]) < 0.9 ? [0, 1, 0] : [1, 0, 0];
+    const T = norm3(cross3(upRef, N));
+    const B = norm3(cross3(N, T));
+    const C = hit3D.pos3D;
+
+    const stampC = buildDecalStampCanvas(state.f4.decalType, state.f4.decalColor, state.f4.decalText);
+    const sData = stampC.getContext('2d').getImageData(0, 0, 256, 256).data;
+    const lyImg = ly.ctx.getImageData(0, 0, sz, sz);
+    const dst = lyImg.data;
+    let stamped = 0;
+
+    for (let ti = 0; ti < m.triangles.length; ti++) {
+      if (m.capFlags && m.capFlags[ti]) continue;
+      const [a, b0, c0] = m.triangles[ti];
+      const pa = m.positions[a], pb = m.positions[b0], pc = m.positions[c0];
+      if (len3(sub3(pa, C)) > decalRad * 2.2 && len3(sub3(pb, C)) > decalRad * 2.2 && len3(sub3(pc, C)) > decalRad * 2.2) continue;
+      const tn = norm3(cross3(sub3(pb, pa), sub3(pc, pa)));
+      if (dot3(tn, N) < 0.2) continue;
+      const ub = ti * 6;
+      const ux0 = m.cornerUVs[ub]*sz, uy0 = (1 - m.cornerUVs[ub+1])*sz;
+      const ux1 = m.cornerUVs[ub+2]*sz, uy1 = (1 - m.cornerUVs[ub+3])*sz;
+      const ux2 = m.cornerUVs[ub+4]*sz, uy2 = (1 - m.cornerUVs[ub+5])*sz;
+      const areaUV = (ux1 - ux0)*(uy2 - uy0) - (ux2 - ux0)*(uy1 - uy0);
+      if (Math.abs(areaUV) < 0.04) continue;
+      const minX = Math.max(0, Math.floor(Math.min(ux0, ux1, ux2))), maxX = Math.min(sz - 1, Math.ceil(Math.max(ux0, ux1, ux2)));
+      const minY = Math.max(0, Math.floor(Math.min(uy0, uy1, uy2))), maxY = Math.min(sz - 1, Math.ceil(Math.max(uy0, uy1, uy2)));
+      for (let py = minY; py <= maxY; py++) {
+        for (let px = minX; px <= maxX; px++) {
+          const w0 = ((ux1 - px)*(uy2 - py) - (ux2 - px)*(uy1 - py)) / areaUV;
+          const w1 = ((ux2 - px)*(uy0 - py) - (ux0 - px)*(uy2 - py)) / areaUV;
+          const w2 = 1 - w0 - w1;
+          if (w0 < -0.02 || w1 < -0.02 || w2 < -0.02) continue;
+          const wp = [pa[0]*w0 + pb[0]*w1 + pc[0]*w2, pa[1]*w0 + pb[1]*w1 + pc[1]*w2, pa[2]*w0 + pb[2]*w1 + pc[2]*w2];
+          const rel = sub3(wp, C);
+          if (Math.abs(dot3(rel, N)) > decalRad * 0.9) continue;
+          const uDec = (dot3(rel, T) / decalRad) * 0.5 + 0.5;
+          const vDec = 0.5 - (dot3(rel, B) / decalRad) * 0.5;
+          if (uDec < 0 || uDec > 1 || vDec < 0 || vDec > 1) continue;
+          const sx = Math.min(255, Math.max(0, Math.floor(uDec * 255)));
+          const sy = Math.min(255, Math.max(0, Math.floor(vDec * 255)));
+          const si = (sy * 256 + sx) * 4;
+          const sa = sData[si + 3] / 255;
+          if (sa <= 0.02) continue;
+          const di = (py * sz + px) * 4;
+          const invA = 1 - sa;
+          dst[di] = Math.round(sData[si] * sa + dst[di] * invA);
+          dst[di + 1] = Math.round(sData[si + 1] * sa + dst[di + 1] * invA);
+          dst[di + 2] = Math.round(sData[si + 2] * sa + dst[di + 2] * invA);
+          dst[di + 3] = 255;
+          stamped++;
+        }
+      }
+    }
+    ly.ctx.putImageData(lyImg, 0, 0);
+    p.hasStrokes = true;
+    compositePaintLayers();
+    const ovT = document.getElementById('ovTex'), ovH = document.getElementById('ovHeat');
+    if (ovT) ovT.checked = true;
+    if (ovH) ovH.checked = false;
+    render2DUV();
+    showToast(`Stamped 3D "${state.f4.decalType}" decal cleanly across surface (${stamped} texels)!`);
+  }
+
+  // ----- FLOW 5: Pure 3D Paint + Magnified 2D Detail Loupe -----
+  const f5LoupePanel = document.getElementById('f5LoupePanel');
+  const f5LoupeCanvas = document.getElementById('f5LoupeCanvas');
+  let f5LoupeEraseMode = false;
+
+  function renderDetailLoupe() {
+    if (!f5LoupeCanvas || !state.f5.loupeOpen) return;
+    const ctx = f5LoupeCanvas.getContext('2d');
+    const w = f5LoupeCanvas.width, h = f5LoupeCanvas.height;
+    ctx.clearRect(0, 0, w, h);
+    ctx.fillStyle = '#11141a'; ctx.fillRect(0, 0, w, h);
+    const p = ensurePaintCanvas(false);
+    const [cu, cv] = state.f5.centerUV;
+    const zoom = state.f5.zoom || 4.0;
+    const spanUV = 1 / zoom;
+    const u0 = cu - spanUV * 0.5, v0 = (1 - cv) - spanUV * 0.5;
+    if (p.canvas) {
+      const sz = p.res;
+      ctx.drawImage(p.canvas, u0 * sz, v0 * sz, spanUV * sz, spanUV * sz, 0, 0, w, h);
+    }
+    if (state.f2 && state.f2.canvas) {
+      ctx.save();
+      ctx.globalCompositeOperation = 'multiply';
+      ctx.globalAlpha = 0.45;
+      const sz2 = state.f2.canvas.width;
+      ctx.drawImage(state.f2.canvas, u0 * sz2, v0 * sz2, spanUV * sz2, spanUV * sz2, 0, 0, w, h);
+      ctx.restore();
+    }
+    // Subtle center target crosshair
+    ctx.strokeStyle = 'rgba(45, 212, 191, 0.55)'; ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(w*0.5 - 10, h*0.5); ctx.lineTo(w*0.5 + 10, h*0.5);
+    ctx.moveTo(w*0.5, h*0.5 - 10); ctx.lineTo(w*0.5, h*0.5 + 10);
+    ctx.stroke();
+    const lbl = document.getElementById('f5LoupeUVLbl');
+    if (lbl) lbl.textContent = `UV ${cu.toFixed(2)}, ${cv.toFixed(2)} (${zoom.toFixed(1)}x)`;
+  }
+
+  function openDetailLoupeAt(uvPt) {
+    if (!uvPt) return;
+    ensureUnwrappedForFlow(1);
+    ensurePaintCanvas(true);
+    if (!state.f2.baked) bakeColoringBookUnderlay();
+    state.f5.centerUV = [uvPt[0], uvPt[1]];
+    state.f5.loupeOpen = true;
+    f5LoupePanel.style.display = 'flex';
+    const ovT = document.getElementById('ovTex'), ovH = document.getElementById('ovHeat');
+    if (ovT) ovT.checked = true;
+    if (ovH) ovH.checked = false;
+    renderDetailLoupe();
+    showToast('2D Detail Loupe locked to tapped spot! Paint razor-sharp detail inside the loupe.');
+  }
+
+  if (f5LoupeCanvas) {
+    const loupeClientToUV = (e) => {
+      const r = f5LoupeCanvas.getBoundingClientRect();
+      const nx = (e.clientX - r.left) / r.width, ny = (e.clientY - r.top) / r.height;
+      const span = 1 / (state.f5.zoom || 4.0);
+      const u = state.f5.centerUV[0] + (nx - 0.5) * span;
+      const v = state.f5.centerUV[1] + (0.5 - ny) * span;
+      return [Math.max(0, Math.min(1, u)), Math.max(0, Math.min(1, v))];
+    };
+    const paintLoupeAt = (e, isStart) => {
+      const uv = loupeClientToUV(e);
+      const prevCol = state.paint.color, prevSz = state.paint.size;
+      state.paint.color = document.getElementById('f5LoupeColor').value || '#f8fafc';
+      state.paint.size = (+document.getElementById('f5LoupeSize').value || 10) / Math.max(1, (state.f5.zoom || 4) * 0.45);
+      stampPaintAtUV(uv, null, e.pressure || 1.0, f5LoupeEraseMode, isStart);
+      state.paint.color = prevCol; state.paint.size = prevSz;
+      renderDetailLoupe();
+    };
+    f5LoupeCanvas.addEventListener('pointerdown', (e) => {
+      e.preventDefault(); try { f5LoupeCanvas.setPointerCapture(e.pointerId); } catch (_) {}
+      state.f5.painting = true; paintLoupeAt(e, true);
+    });
+    f5LoupeCanvas.addEventListener('pointermove', (e) => {
+      if (!state.f5.painting) return;
+      e.preventDefault(); paintLoupeAt(e, false);
+    });
+    const endLoupe = () => { state.f5.painting = false; };
+    f5LoupeCanvas.addEventListener('pointerup', endLoupe);
+    f5LoupeCanvas.addEventListener('pointercancel', endLoupe);
+    document.getElementById('f5LoupeZoom').oninput = (e) => { state.f5.zoom = +e.target.value; renderDetailLoupe(); };
+    document.getElementById('f5LoupeErase').onclick = (e) => { f5LoupeEraseMode = !f5LoupeEraseMode; e.currentTarget.classList.toggle('active', f5LoupeEraseMode); };
+    document.getElementById('f5LoupeClose').onclick = () => { state.f5.loupeOpen = false; f5LoupePanel.style.display = 'none'; };
+  }
+
+  // Wire right-panel toggles for Coloring-Book Guide & Seam Ghost
+  const ovColorBookEl = document.getElementById('ovColorBook');
+  if (ovColorBookEl) {
+    ovColorBookEl.onchange = () => {
+      if (ovColorBookEl.checked && !state.f2.baked) bakeColoringBookUnderlay();
+      else render2DUV();
+    };
+  }
+  const ovSeamGhostEl = document.getElementById('ovSeamGhost');
+  if (ovSeamGhostEl) {
+    ovSeamGhostEl.onchange = () => {
+      state.f3.seamGhost = ovSeamGhostEl.checked;
+      if (!state.f3.seamGhost) state.f3.activePair = null;
+      render2DUV();
+    };
+  }
+
+  // ----- GUIDED FLOWS METADATA & INTERACTIVE STAGE ENGINE -----
+  const GUIDED_FLOWS = {
+    f1: {
+      title: '📸 Flow 1: Freeze & Paint',
+      why: 'Why this works: You paint on a flat, distortion-free 2D snapshot from your exact 3D camera angle — zero UV stretching, zero warped eyes or logos!',
+      stages: [
+        {
+          label: '1. Aim',
+          inst: '<b>Stage 1 — Frame Your View:</b><ol><li>Drag the 3D model so the area you want to paint (face, side, chest, emblem) faces straight toward you.</li><li>Pinch/scroll to zoom in for ultra-crisp detail.</li></ol>',
+          renderControls: (box) => {
+            box.innerHTML = `
+              <button id="gf1Orbit" class="active">🔄 Orbit &amp; Frame 3D Model</button>
+              <button id="gf1FreezeNow" class="primary">📸 Freeze View to 2D Canvas &rarr;</button>`;
+            box.querySelector('#gf1Orbit').onclick = () => selectToolById('orbit');
+            box.querySelector('#gf1FreezeNow').onclick = f1FreezeView;
+          }
+        },
+        {
+          label: '2. Freeze',
+          inst: '<b>Stage 2 — Snapshot to Flat 2D:</b><ol><li>Click <b>Freeze View to 2D Canvas</b> to lock this angle onto a flat, undistorted 2D paint layer.</li><li>If the model is still unseamed, QuadWrap auto-preps the 2D skin invisibly.</li></ol>',
+          renderControls: (box) => {
+            box.innerHTML = `<button id="gf1FreezeBtn" class="primary">📸 Freeze View to 2D Canvas</button>`;
+            box.querySelector('#gf1FreezeBtn').onclick = f1FreezeView;
+          }
+        },
+        {
+          label: '3. Paint',
+          inst: '<b>Stage 3 — Paint Undistorted 2D Art:</b><ol><li>Paint directly over the frozen 3D view using the top toolbar (Color, Brush Size, Eraser, Guide Opacity).</li><li>Lines, eyes, stripes, and badges stay 100% crisp with zero UV warp!</li></ol>',
+          renderControls: (box) => {
+            box.innerHTML = `
+              <button id="gf1Reopen" class="indigo">${state.f1.frozen ? '✓ Canvas Frozen — Paint on Right!' : '📸 Open Frozen 2D Canvas'}</button>
+              <button id="gf1ProjNow" class="primary">🎯 Project &amp; Bake onto 3D &rarr;</button>`;
+            box.querySelector('#gf1Reopen').onclick = () => { if (!state.f1.frozen) f1FreezeView(); };
+            box.querySelector('#gf1ProjNow').onclick = f1ProjectAndBake;
+          }
+        },
+        {
+          label: '4. Repeat',
+          inst: '<b>Stage 4 — Rotate, Repeat &amp; Watch Unwrap:</b><ol><li>Your 2D artwork is now baked cleanly onto the 2D skin with depth occlusion!</li><li>Rotate to another angle (e.g. the other side or back) and click <b>Freeze Another Angle</b>, or press <b>▶ Play 3-Stage Anim</b> to watch your painted skin unfold!</li></ol>',
+          renderControls: (box) => {
+            box.innerHTML = `
+              <button id="gf1Again" class="primary">📸 Freeze Another Angle</button>
+              <button id="gf1Export" class="indigo">💾 Export Painted PNG / GLB</button>`;
+            box.querySelector('#gf1Again').onclick = () => { state.flowStage.f1 = 1; selectToolById('orbit'); renderGuidedFlowUI(); };
+            box.querySelector('#gf1Export').onclick = () => { setActiveFlow('classic'); setWizardStep(4); };
+          }
+        }
+      ]
+    },
+    f2: {
+      title: '🎨 Flow 2: Coloring-Book 2D Skin',
+      why: 'Why this works: Flat UV islands look like mystery blobs — baking soft 3D shading & dark crevice AO under the 2D sheet makes eyes, ridges, belly & limbs pop out like a coloring book!',
+      stages: [
+        {
+          label: '1. Unwrap',
+          inst: '<b>Stage 1 — Unwrap &amp; See the Pieces:</b><ol><li>Click <b>Auto-Wrap &amp; Explode</b> to create clean seam sections and stand them away from the model.</li><li>Scrub the <b>0–100%</b> animation bar to see exactly how 3D sections become the 2D sheet!</li></ol>',
+          renderControls: (box) => {
+            box.innerHTML = `
+              <button id="gf2Wrap" class="primary">✨ Auto-Wrap &amp; Show 2D Skin</button>
+              <button id="gf2Explode">💥 Toggle Exploded Seam View</button>`;
+            box.querySelector('#gf2Wrap').onclick = () => {
+              ensureUnwrappedForFlow(3);
+              if (!state.show2DUV) document.getElementById('btnToggleUV').click();
+              state.flowStage.f2 = 2; renderGuidedFlowUI();
+            };
+            box.querySelector('#gf2Explode').onclick = () => document.getElementById('btnExplodeView').click();
+          }
+        },
+        {
+          label: '2. Bake AO',
+          inst: '<b>Stage 2 — Bake 3D Shading &amp; Crevice AO:</b><ol><li>Click <b>Bake Coloring-Book Guide</b> to render soft 3D lighting, dark crevices (eye sockets, folds), and feature lines underneath your 2D skin.</li><li>This guide is <b>non-exported</b> — it never pollutes your final artwork!</li></ol>',
+          renderControls: (box) => {
+            box.innerHTML = `
+              <button id="gf2Bake" class="primary">🖍️ Bake Coloring-Book Guide</button>
+              <div class="slider-row">
+                <div class="slider-head"><span>Guide Opacity</span><span id="gf2OpLbl">${Math.round((state.f2.opacity||0.78)*100)}%</span></div>
+                <input id="gf2OpSl" type="range" min="15" max="100" value="${Math.round((state.f2.opacity||0.78)*100)}" />
+              </div>`;
+            box.querySelector('#gf2Bake').onclick = () => { bakeColoringBookUnderlay(); state.flowStage.f2 = 3; renderGuidedFlowUI(); };
+            box.querySelector('#gf2OpSl').oninput = (e) => {
+              state.f2.opacity = (+e.target.value) / 100;
+              box.querySelector('#gf2OpLbl').textContent = `${e.target.value}%`;
+              render2DUV();
+            };
+          }
+        },
+        {
+          label: '3. Paint',
+          inst: '<b>Stage 3 — Color Inside the Lines:</b><ol><li>Paint directly on the <b>2D Skin</b> (or 3D model) using the shaded coloring-book underlay to place eyes, stripes, and shadows with pinpoint accuracy.</li><li>Tap <b>🎨 Paint Options</b> at top-left of the 3D pane to switch brushes, colors, or layers.</li></ol>',
+          renderControls: (box) => {
+            box.innerHTML = `
+              <div class="row-btns">
+                <button id="gf2Paint" class="primary">🖌️ Paint Brush</button>
+                <button id="gf2Fill">🪣 Fill</button>
+                <button id="gf2Erase">🧽 Erase</button>
+              </div>
+              <label class="toggle"><span>Show Coloring-Book Guide</span><input type="checkbox" id="gf2ChkShow" ${document.getElementById('ovColorBook')?.checked ? 'checked' : ''} /></label>`;
+            box.querySelector('#gf2Paint').onclick = () => selectToolById('paint');
+            box.querySelector('#gf2Fill').onclick = () => selectToolById('paintFill');
+            box.querySelector('#gf2Erase').onclick = () => selectToolById('paintErase');
+            box.querySelector('#gf2ChkShow').onchange = (e) => {
+              const cb = document.getElementById('ovColorBook');
+              if (cb) { cb.checked = e.target.checked; cb.onchange(); }
+            };
+          }
+        },
+        {
+          label: '4. Export',
+          inst: '<b>Stage 4 — Hide Guide &amp; Export Clean Art:</b><ol><li>Toggle the Coloring-Book Guide OFF to inspect your pure paint layer on both 2D and 3D.</li><li>Export your clean 1:1 Painted PNG or embedded GLB!</li></ol>',
+          renderControls: (box) => {
+            box.innerHTML = `
+              <button id="gf2HideGuide">👁️ Toggle Guide Off / On</button>
+              <button id="gf2Save" class="primary">💾 Save Painted PNG</button>`;
+            box.querySelector('#gf2HideGuide').onclick = () => {
+              const cb = document.getElementById('ovColorBook');
+              if (cb) { cb.checked = !cb.checked; render2DUV(); }
+            };
+            box.querySelector('#gf2Save').onclick = () => document.getElementById('btnSavePaintedPng').click();
+          }
+        }
+      ]
+    },
+    f3: {
+      title: '🧵 Flow 3: Tailor\'s Pattern & Seam Ghost',
+      why: 'Why this works: Treat seams like clothing patterns! Explode sections to inspect every cut, then paint with Seam Ghost ON so strokes flow seamlessly across seam boundaries.',
+      stages: [
+        {
+          label: '1. Cut',
+          inst: '<b>Stage 1 — Place Tailor Seams or Split Parts:</b><ol><li>Use <b>Auto Tailor Seams</b>, <b>Split Tool</b>, or <b>Cut Limb Ring / Draw Seam</b> to place seams along natural folds (neck, hips, belly).</li><li>Keep <b>Smart Shape Fit</b> ON so limbs unroll into straight, upright rectangles!</li></ol>',
+          renderControls: (box) => {
+            box.innerHTML = `
+              <button id="gf3Auto" class="primary">✨ Auto Tailor Pattern (4 Pieces)</button>
+              <div class="row-btns">
+                <button id="gf3Split">✂️ Split Tool</button>
+                <button id="gf3Ring">✂️ Limb Ring</button>
+                <button id="gf3Draw">✏️ Draw Seam</button>
+              </div>`;
+            box.querySelector('#gf3Auto').onclick = () => {
+              state.smartShapes = true;
+              document.getElementById('ovSmartShapes').checked = true;
+              state.maxPieces = 4;
+              document.getElementById('slMaxPieces').value = 4;
+              document.getElementById('lblMaxPieces').textContent = '4 pieces';
+              applyLayoutAndUnwrap(true);
+              state.flowStage.f3 = 2; renderGuidedFlowUI();
+            };
+            box.querySelector('#gf3Split').onclick = () => document.getElementById('btnTopSlice').click();
+            box.querySelector('#gf3Ring').onclick = () => selectToolById('loop');
+            box.querySelector('#gf3Draw').onclick = () => selectToolById('pencil');
+          }
+        },
+        {
+          label: '2. Explode',
+          inst: '<b>Stage 2 — Inspect Exploded Seam Sections:</b><ol><li>Click <b>Explode Seam Sections</b> to stand every pattern piece outward from the 3D model so you can clearly see each section\'s shape!</li><li>Click <b>▶ Play 3-Stage Anim</b> to watch <i>Whole 3D &rarr; Exploded Seams &rarr; Flat 2D Pattern</i>.</li></ol>',
+          renderControls: (box) => {
+            box.innerHTML = `
+              <button id="gf3Explode" class="primary">💥 Toggle Exploded Seam View</button>
+              <button id="gf3Anim">▶ Watch Full 3-Stage Animation</button>`;
+            box.querySelector('#gf3Explode').onclick = () => document.getElementById('btnExplodeView').click();
+            box.querySelector('#gf3Anim').onclick = () => document.getElementById('btnAnimUnwrap').click();
+          }
+        },
+        {
+          label: '3. Ghost',
+          inst: '<b>Stage 3 — Paint with Seam Continuation Ghost:</b><ol><li>Move your brush near any seam edge on the <b>2D Skin</b> — the matching partner seam lights up in <b>glowing cyan</b> with a ghost cursor!</li><li>Paint across the seam: your brush automatically bleeds seamlessly onto the partner island!</li></ol>',
+          renderControls: (box) => {
+            box.innerHTML = `
+              <button id="gf3Paint" class="primary">🖌️ Activate Paint Brush</button>
+              <label class="toggle"><span>👻 Seam Ghost &amp; Auto-Bleed</span><input type="checkbox" id="gf3GhostChk" ${state.f3.seamGhost ? 'checked' : ''} /></label>`;
+            box.querySelector('#gf3Paint').onclick = () => {
+              ensureUnwrappedForFlow(3);
+              if (!state.show2DUV) document.getElementById('btnToggleUV').click();
+              selectToolById('paint');
+            };
+            box.querySelector('#gf3GhostChk').onchange = (e) => {
+              state.f3.seamGhost = e.target.checked;
+              const cb = document.getElementById('ovSeamGhost');
+              if (cb) cb.checked = e.target.checked;
+              render2DUV();
+            };
+          }
+        },
+        {
+          label: '4. Verify',
+          inst: '<b>Stage 4 — Fold Back to 3D &amp; Export:</b><ol><li>Turn off Exploded View and rotate the 3D model to confirm every seam joins invisibly.</li><li>Export your finished 2D skin PNG or 3D GLB!</li></ol>',
+          renderControls: (box) => {
+            box.innerHTML = `
+              <button id="gf3CloseExp">🔄 Close Exploded View</button>
+              <button id="gf3Exp" class="primary">💾 Go to Export</button>`;
+            box.querySelector('#gf3CloseExp').onclick = () => {
+              state.seamExplodePreview = false;
+              const b = document.getElementById('btnExplodeView'); if (b) b.classList.remove('active');
+              state.morph = 0; slMorph.value = 0; lblMorph.textContent = '0%';
+              refreshExplodeBuffersOnly();
+            };
+            box.querySelector('#gf3Exp').onclick = () => { setActiveFlow('classic'); setWizardStep(4); };
+          }
+        }
+      ]
+    },
+    f4: {
+      title: '🪨 Flow 4: Smart Materials & 3D Decals',
+      why: 'Why this works: True 3D Tri-Planar projection wraps procedural textures and crisp decals directly in 3D space — zero seam breaks, zero UV distortion, baked straight into your 2D atlas!',
+      stages: [
+        {
+          label: '1. Prep',
+          inst: '<b>Stage 1 — Auto-Prep 2D Atlas:</b><ol><li>Click <b>Auto-Prep Skin</b> to unwrap your model cleanly in the background.</li><li>You don\'t need to worry about seam placement — Tri-Planar materials cross every seam invisibly!</li></ol>',
+          renderControls: (box) => {
+            box.innerHTML = `<button id="gf4Prep" class="primary">✨ Auto-Prep Skin &rarr;</button>`;
+            box.querySelector('#gf4Prep').onclick = () => {
+              ensureUnwrappedForFlow(2);
+              ensurePaintCanvas(true);
+              state.flowStage.f4 = 2; renderGuidedFlowUI();
+              showToast('2D Atlas ready for zero-seam Tri-Planar materials!');
+            };
+          }
+        },
+        {
+          label: '2. Material',
+          inst: '<b>Stage 2 — Choose Smart Material &amp; Colors:</b><ol><li>Pick any of the 8 procedural 3D materials below and tune Primary/Secondary colors &amp; Scale.</li></ol>',
+          renderControls: (box) => {
+            const mats = [
+              ['scales', '🦎 Dino Scales'], ['stripes', '🐯 Tiger Stripes'],
+              ['camo', '🪖 Woodland Camo'], ['speckle', '🏺 Ceramic'],
+              ['metal', '⚙️ Brushed Steel'], ['stone', '🪨 Mossy Stone'],
+              ['wood', '🪵 Warm Wood'], ['cavity', '🕳️ Crevice Wear']
+            ];
+            box.innerHTML = `
+              <div class="mat-grid">${mats.map(([id, lbl]) => `<button class="mat-btn ${state.f4.matType===id?'active':''}" data-mat="${id}">${lbl}</button>`).join('')}</div>
+              <div style="display:flex;align-items:center;gap:6px;font-size:11px;">
+                <label style="display:flex;align-items:center;gap:4px;">Col A <input id="gf4ColA" type="color" value="${state.f4.colA}" style="width:26px;height:22px;border:1px solid #475569;border-radius:4px;background:#0f172a;" /></label>
+                <label style="display:flex;align-items:center;gap:4px;">Col B <input id="gf4ColB" type="color" value="${state.f4.colB}" style="width:26px;height:22px;border:1px solid #475569;border-radius:4px;background:#0f172a;" /></label>
+              </div>
+              <div class="slider-row">
+                <div class="slider-head"><span>Pattern Scale</span><span id="gf4ScLbl">${state.f4.scale.toFixed(1)}x</span></div>
+                <input id="gf4ScSl" type="range" min="1.5" max="12" step="0.5" value="${state.f4.scale}" />
+              </div>`;
+            box.querySelectorAll('[data-mat]').forEach((b) => b.onclick = () => {
+              state.f4.matType = b.dataset.mat;
+              box.querySelectorAll('[data-mat]').forEach((x) => x.classList.toggle('active', x === b));
+            });
+            box.querySelector('#gf4ColA').oninput = (e) => { state.f4.colA = e.target.value; };
+            box.querySelector('#gf4ColB').oninput = (e) => { state.f4.colB = e.target.value; };
+            box.querySelector('#gf4ScSl').oninput = (e) => { state.f4.scale = +e.target.value; box.querySelector('#gf4ScLbl').textContent = `${state.f4.scale.toFixed(1)}x`; };
+          }
+        },
+        {
+          label: '3. Bake',
+          inst: '<b>Stage 3 — Bake Zero-Seam Tri-Planar Material:</b><ol><li>Click <b>Bake Material Across All Seams</b> to project your 3D material onto the 2D UV atlas.</li><li>Try lowering Strength and baking <b>Crevice Wear</b> on top for instant studio realism!</li></ol>',
+          renderControls: (box) => {
+            box.innerHTML = `
+              <div class="slider-row">
+                <div class="slider-head"><span>Blend Strength</span><span id="gf4StrLbl">${Math.round(state.f4.strength*100)}%</span></div>
+                <input id="gf4StrSl" type="range" min="15" max="100" step="5" value="${Math.round(state.f4.strength*100)}" />
+              </div>
+              <button id="gf4BakeBtn" class="primary">✨ Bake Tri-Planar Material</button>
+              <button id="gf4AddWear">🕳️ Layer Subtle Crevice Wear</button>`;
+            box.querySelector('#gf4StrSl').oninput = (e) => { state.f4.strength = (+e.target.value)/100; box.querySelector('#gf4StrLbl').textContent = `${e.target.value}%`; };
+            box.querySelector('#gf4BakeBtn').onclick = () => bakeTriPlanarMaterial();
+            box.querySelector('#gf4AddWear').onclick = () => {
+              const prevT = state.f4.matType, prevS = state.f4.strength, prevA = state.f4.colA, prevB = state.f4.colB;
+              state.f4.matType = 'cavity'; state.f4.strength = 0.35; state.f4.colA = '#f8fafc'; state.f4.colB = '#0f172a';
+              bakeTriPlanarMaterial();
+              state.f4.matType = prevT; state.f4.strength = prevS; state.f4.colA = prevA; state.f4.colB = prevB;
+            };
+          }
+        },
+        {
+          label: '4. Decals',
+          inst: '<b>Stage 4 — Stamp Crisp 3D Decals:</b><ol><li>Pick a decal below (Eye, Star, Heart, Bolt, Paw, Target, or Text).</li><li><b>Tap anywhere on the 3D model</b> to stamp it cleanly onto the surface tangent plane (zero distortion!). Drag empty space to orbit.</li></ol>',
+          renderControls: (box) => {
+            const decs = [['none','Off (Orbit)'],['eye','👁️ Eye'],['star','⭐ Star'],['heart','❤️ Heart'],['bolt','⚡ Bolt'],['paw','🐾 Paw'],['target','🎯 Target'],['text','🔤 Text']];
+            box.innerHTML = `
+              <div class="mat-grid">${decs.map(([id, lbl]) => `<button class="mat-btn ${state.f4.decalType===id?'active':''}" data-dec="${id}">${lbl}</button>`).join('')}</div>
+              <div style="display:flex;align-items:center;gap:6px;font-size:11px;">
+                <input id="gf4DecCol" type="color" value="${state.f4.decalColor}" style="width:26px;height:22px;border:1px solid #475569;border-radius:4px;background:#0f172a;" />
+                <input id="gf4DecTxt" type="text" value="${state.f4.decalText}" maxlength="5" placeholder="Text" style="width:54px;padding:2px 5px;font-size:11px;" />
+                <span id="gf4DecSzLbl">${Math.round(state.f4.decalSize*100)}%</span>
+              </div>
+              <input id="gf4DecSz" type="range" min="8" max="55" value="${Math.round(state.f4.decalSize*100)}" />`;
+            box.querySelectorAll('[data-dec]').forEach((b) => b.onclick = () => {
+              state.f4.decalType = b.dataset.dec;
+              box.querySelectorAll('[data-dec]').forEach((x) => x.classList.toggle('active', x === b));
+              showToast(state.f4.decalType === 'none' ? 'Decal stamping OFF' : `Tap anywhere on the 3D model to stamp "${state.f4.decalType}"!`);
+            });
+            box.querySelector('#gf4DecCol').oninput = (e) => { state.f4.decalColor = e.target.value; };
+            box.querySelector('#gf4DecTxt').oninput = (e) => { state.f4.decalText = e.target.value; };
+            box.querySelector('#gf4DecSz').oninput = (e) => { state.f4.decalSize = (+e.target.value)/100; box.querySelector('#gf4DecSzLbl').textContent = `${e.target.value}%`; };
+          }
+        }
+      ]
+    },
+    f5: {
+      title: '🔍 Flow 5: Pure 3D + 2D Detail Loupe',
+      why: 'Why this works: Hide UV clutter completely! Paint naturally in 3D, and only pop open a magnified 2D Detail Loupe when you need pixel-sharp eyes, claws, or lettering.',
+      stages: [
+        {
+          label: '1. Clean 3D',
+          inst: '<b>Stage 1 — Hide UVs &amp; Auto-Prep:</b><ol><li>Click <b>Start Pure 3D Mode</b> to auto-unwrap invisibly and hide the 2D UV panel so you get 100% 3D workspace!</li></ol>',
+          renderControls: (box) => {
+            box.innerHTML = `<button id="gf5Start" class="primary">🚀 Start Pure 3D Mode &rarr;</button>`;
+            box.querySelector('#gf5Start').onclick = () => {
+              ensureUnwrappedForFlow(2);
+              ensurePaintCanvas(true);
+              if (state.show2DUV) document.getElementById('btnToggleUV').click();
+              const ovT = document.getElementById('ovTex'), ovH = document.getElementById('ovHeat');
+              if (ovT) ovT.checked = true; if (ovH) ovH.checked = false;
+              selectToolById('paint');
+              state.flowStage.f5 = 2; renderGuidedFlowUI();
+              showToast('Pure 3D Mode ready — UVs are handled automatically in the background!');
+            };
+          }
+        },
+        {
+          label: '2. 3D Paint',
+          inst: '<b>Stage 2 — Paint Directly on the 3D Model:</b><ol><li>Paint broad colors and shading directly on the 3D sculpt.</li><li>Use 2 fingers (or <b>Hold: Orbit</b>) to spin the model around.</li></ol>',
+          renderControls: (box) => {
+            box.innerHTML = `
+              <div class="row-btns">
+                <button id="gf5Brush" class="primary">🖌️ Paint</button>
+                <button id="gf5Fill">🪣 Fill</button>
+                <button id="gf5Orbit">🔄 Orbit</button>
+              </div>
+              <button id="gf5ToLoupe" class="indigo">🔍 Next: Open 2D Detail Loupe &rarr;</button>`;
+            box.querySelector('#gf5Brush').onclick = () => { state.f5.loupeActive = false; selectToolById('paint'); };
+            box.querySelector('#gf5Fill').onclick = () => { state.f5.loupeActive = false; selectToolById('paintFill'); };
+            box.querySelector('#gf5Orbit').onclick = () => { state.f5.loupeActive = false; selectToolById('orbit'); };
+            box.querySelector('#gf5ToLoupe').onclick = () => { state.f5.loupeActive = true; state.flowStage.f5 = 3; renderGuidedFlowUI(); };
+          }
+        },
+        {
+          label: '3. Loupe',
+          inst: '<b>Stage 3 — Tap Any 3D Spot for 2D Detail Loupe:</b><ol><li>Keep <b>Loupe Picker ON</b> and <b>tap any spot on the 3D model</b> (e.g. eye, nose, claw).</li><li>A magnified <b>2D Detail Loupe</b> pops open right on that patch — paint razor-sharp fine detail inside the loupe and watch it update live in 3D!</li></ol>',
+          renderControls: (box) => {
+            box.innerHTML = `
+              <button id="gf5ToggleLoupe" class="${state.f5.loupeActive ? 'primary' : ''}">🔍 Loupe Tap Picker: ${state.f5.loupeActive ? 'ON (Tap 3D!)' : 'OFF'}</button>
+              <button id="gf5DemoLoupe">✨ Open Loupe on Current Spot</button>`;
+            box.querySelector('#gf5ToggleLoupe').onclick = () => {
+              state.f5.loupeActive = !state.f5.loupeActive;
+              renderGuidedFlowUI();
+              showToast(state.f5.loupeActive ? 'Tap anywhere on the 3D model to open the 2D Detail Loupe!' : 'Loupe Tap Picker paused.');
+            };
+            box.querySelector('#gf5DemoLoupe').onclick = () => openDetailLoupeAt(state.sync ? state.sync.uv2D : [0.5, 0.5]);
+          }
+        },
+        {
+          label: '4. Reveal',
+          inst: '<b>Stage 4 — Peek at Your 2D Skin &amp; Export:</b><ol><li>Press <b>▶ Play 3-Stage Anim</b> anytime to watch your finished 3D paint explode and flatten into a clean 2D skin!</li><li>Export your finished 3D GLB or 2D PNG!</li></ol>',
+          renderControls: (box) => {
+            box.innerHTML = `
+              <button id="gf5Show2D">📐 Reveal / Hide 2D Skin</button>
+              <button id="gf5Export" class="primary">💾 Save Painted PNG / GLB</button>`;
+            box.querySelector('#gf5Show2D').onclick = () => document.getElementById('btnToggleUV').click();
+            box.querySelector('#gf5Export').onclick = () => { setActiveFlow('classic'); setWizardStep(4); };
+          }
+        }
+      ]
+    }
+  };
+
+  function renderGuidedFlowUI() {
+    const flowId = state.activeFlow;
+    const isGuided = flowId !== 'classic' && Boolean(GUIDED_FLOWS[flowId]);
+    const gPane = document.getElementById('guidedFlowPane');
+    const wBar = document.getElementById('wizardBar');
+    if (gPane) gPane.style.display = isGuided ? 'flex' : 'none';
+    if (wBar) wBar.style.display = isGuided ? 'none' : 'flex';
+    document.querySelectorAll('#flowBar .flow-pill').forEach((b) => b.classList.toggle('active', b.dataset.flow === flowId));
+    document.querySelectorAll('[data-pane]').forEach((el) => {
+      el.style.display = (!isGuided && +el.dataset.pane === state.wizStep) ? 'flex' : 'none';
+    });
+    if (!isGuided) return;
+    // Ensure left dock is visible when entering a guided flow
+    const ld = document.getElementById('leftDock');
+    if (ld && ld.classList.contains('collapsed')) {
+      ld.classList.remove('collapsed');
+      document.getElementById('btnToggleLeftDock').classList.add('active');
+    }
+    const def = GUIDED_FLOWS[flowId];
+    const stNum = Math.max(1, Math.min(def.stages.length, state.flowStage[flowId] || 1));
+    state.flowStage[flowId] = stNum;
+    document.getElementById('flowPaneTitle').textContent = def.title;
+    document.getElementById('flowPaneWhy').textContent = def.why;
+    const stepper = document.getElementById('flowStepper');
+    stepper.innerHTML = '';
+    def.stages.forEach((st, idx) => {
+      const n = idx + 1;
+      const b = document.createElement('button');
+      b.className = `flow-step-dot ${n === stNum ? 'active' : (n < stNum ? 'done' : '')}`;
+      b.textContent = st.label;
+      b.onclick = () => { state.flowStage[flowId] = n; renderGuidedFlowUI(); };
+      stepper.appendChild(b);
+    });
+    const curStage = def.stages[stNum - 1];
+    document.getElementById('flowInstBox').innerHTML = curStage.inst;
+    const ctrlBox = document.getElementById('flowStageControls');
+    ctrlBox.innerHTML = '';
+    curStage.renderControls(ctrlBox);
+    document.getElementById('btnFlowPrev').disabled = stNum <= 1;
+    document.getElementById('btnFlowNext').textContent = stNum >= def.stages.length ? 'Done ✓' : 'Next Stage →';
+  }
+
+  function setActiveFlow(flowId) {
+    if (state.f1.frozen && flowId !== 'f1') f1Unfreeze();
+    if (flowId !== 'f4') state.f4.decalType = 'none';
+    if (flowId !== 'f5') { state.f5.loupeActive = false; state.f5.loupeOpen = false; if (f5LoupePanel) f5LoupePanel.style.display = 'none'; }
+    state.activeFlow = flowId;
+    renderGuidedFlowUI();
+    if (flowId !== 'classic' && GUIDED_FLOWS[flowId]) {
+      showToast(`Opened ${GUIDED_FLOWS[flowId].title} — follow Stages 1–4!`);
+    }
+  }
+
+  document.querySelectorAll('#flowBar .flow-pill').forEach((btn) => {
+    btn.onclick = () => setActiveFlow(btn.dataset.flow);
+  });
+  document.getElementById('btnFlowExitClassic').onclick = () => setActiveFlow('classic');
+  document.getElementById('btnFlowPrev').onclick = () => {
+    const f = state.activeFlow;
+    if (GUIDED_FLOWS[f] && state.flowStage[f] > 1) { state.flowStage[f]--; renderGuidedFlowUI(); }
+  };
+  document.getElementById('btnFlowNext').onclick = () => {
+    const f = state.activeFlow;
+    if (!GUIDED_FLOWS[f]) return;
+    if (state.flowStage[f] < GUIDED_FLOWS[f].stages.length) { state.flowStage[f]++; renderGuidedFlowUI(); }
+    else showToast('Flow complete! Switch to any other flow or Export anytime.');
+  };
+  document.getElementById('btnFlowAnimPlay').onclick = () => document.getElementById('btnAnimUnwrap').click();
+  document.getElementById('btnFlowExplode').onclick = () => document.getElementById('btnExplodeView').click();
 
   async function loadDefaultProject27() {
     let objText = null;
