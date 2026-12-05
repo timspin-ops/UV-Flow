@@ -205,7 +205,7 @@
     <span id="seamPauseBadge" class="badge pause" style="display:none;">Seam Paused — Rotating</span>
     <span id="lockBadge" class="badge">Unlocked</span>
     <div class="spacer"></div>
-    <button id="btnTopSlice" class="ico-btn primary" title="3D Paper-Plane Slicer (Slice, Heal &amp; Separate)" data-help="Open the semi-transparent 3D Paper Sheet Slicer to bisect, heal, and separate parts!"><span class="ico">✂️</span>Slice</button>
+    <button id="btnTopSlice" class="ico-btn primary" title="3D Split Tool (Split Model into Separate Models)" data-help="Open the 3D Split Tool to split your model into separate models anywhere, at any angle!"><span class="ico">✂️</span>Split</button>
     <button id="btnFocusCanvas" class="ico-btn indigo" title="Full 2D+3D Screen" data-help="Hides toolbars &amp; panels so 100% of your iPad screen is dedicated to the 3D + 2D models!"><span class="ico">⛶</span>Full</button>
     <button id="btnToggleLeftDock" class="ico-btn active" title="Show/Hide Left Tools Panel" data-help="Collapse or expand the left Tools &amp; Steps panel."><span class="ico">🧰</span></button>
     <button id="btnToggleInspector" class="ico-btn active" title="Show/Hide Wrap Quality Panel" data-help="Collapse or expand the right Wrap Quality &amp; Display panel."><span class="ico">📊</span></button>
@@ -242,25 +242,32 @@
       <!-- STEP 1 -->
       <div class="wiz-card" data-pane="1" style="display:none;">
         <div class="sec-title">Step 1: Choose Your 3D Model</div>
-        <div class="wiz-copy">QuadWrap peels a flat 2D wrapping-paper layout for Procreate without distorting your 3D sculpt.</div>
-        <button id="btnPhotoScan" class="primary" data-help="Take or pick multiple photos around a real object to detect it and build a 3D mesh automatically!">Scan From Photos (3D)</button>
-        <button id="btnImportMesh" class="indigo" data-help="Pick an .obj or .glb file exported from Nomad Sculpt.">Import Nomad OBJ / GLB</button>
-        <button id="btnOpenSlice" data-help="Place a glowing cutting plane to slice off a floor, stand, or base and cap it cleanly flat.">Slice Floor / Stand Plane</button>
-        <button id="btnDemo" data-help="Load our high-detail 4-limbed Dinosaur sculpt.">Use Hi-Res Dinosaur Demo</button>
+        <div class="wiz-copy">Pick a built-in sculpt to practice or import your own OBJ/GLB. Models start clean &amp; unseamed!</div>
+        <div id="modelLibraryGrid" style="display:grid;grid-template-columns:1fr 1fr;gap:4px;"></div>
+        <div class="row-btns" style="gap:4px;margin-top:2px;">
+          <button id="btnPhotoScan" class="primary" data-help="Take or pick multiple photos around a real object to detect it and build a 3D mesh automatically!">📷 Photo Scan</button>
+          <button id="btnImportMesh" class="indigo" data-help="Pick an .obj or .glb file exported from Nomad Sculpt.">📂 Import OBJ</button>
+        </div>
+        <div class="row-btns" style="gap:4px;">
+          <button id="btnOpenSlice" data-help="Open the 3D Split Tool to split your model into separate models or trim a base.">✂️ Split Tool</button>
+          <button id="btnDemo" data-help="Load our classic 4-limbed procedural Dinosaur sculpt.">🦕 Classic Dino</button>
+        </div>
       </div>
 
       <!-- STEP 2 -->
       <div class="wiz-card" data-pane="2">
-        <div class="sec-title">Step 2: Wrap, Animate &amp; Shape</div>
-        <div class="wiz-copy">Hit <b>Animate Unwrap</b> below the 3D dino to watch it peel flat! Pick 1–10 pieces or try different seam layouts.</div>
+        <div class="sec-title">Step 2: Split, Wrap &amp; Shape</div>
+        <div class="wiz-copy">Split your model into separate models first, or click <b>✨ Auto-Wrap</b> to unwrap into 2D!</div>
+
+        <button id="btnOpenSplitStep2" class="indigo" data-help="Open the 3D Split Tool: grab the sheet to move, drag 4 corners to resize, drag ↻ to rotate to any angle, and split into separate models!">✂️ Split Tool (Split Model)</button>
 
         <div class="slider-row">
           <div class="slider-head"><span>Max Pieces</span><span id="lblMaxPieces" style="color:var(--accent);">1 piece</span></div>
           <input id="slMaxPieces" type="range" min="1" max="10" step="1" value="1" data-help="Caps flat 2D pieces between 1 and 10." />
         </div>
 
-        <button id="btnShuffleLayout" class="primary" data-help="Keeps the same piece count (e.g. 1 piece) while moving seams to different places so you get a new 2D shape.">Try Another Layout</button>
-        <div id="layoutNameBadge" class="badge" style="text-align:center;">Belly Cut (1-Piece)</div>
+        <button id="btnShuffleLayout" class="primary" data-help="Automatically adds clean seams and unwraps into 2D (tap again to try another seam layout!).">✨ Auto-Wrap / Try Layout</button>
+        <div id="layoutNameBadge" class="badge" style="text-align:center;">Unseamed (Ready)</div>
         <label class="toggle" data-help="Automatically detects tubes (arms, legs, tail, neck) and flat panels, unrolling them into clean upright paintable strips instead of curved blobs."><span>Smart Shape Fit (Tubes &amp; Flat)</span><input type="checkbox" id="ovSmartShapes" checked /></label>
 
         <div class="slider-row">
@@ -274,30 +281,30 @@
         </div>
 
         <div class="row-btns">
-          <button id="btnRewrap" data-help="Re-runs the flattener on your current seam cuts.">Re-Wrap</button>
-          <button id="btnClearSeams" data-help="Removes all cuts so you can draw your own.">Clear Cuts</button>
+          <button id="btnRewrap" data-help="Re-runs the flattener on your current seam cuts.">🔄 Re-Wrap</button>
+          <button id="btnClearSeams" data-help="Removes all cuts so you can draw your own.">🧹 Clear Seams</button>
         </div>
       </div>
 
       <!-- STEP 3 -->
       <div class="wiz-card" data-pane="3" style="display:none;">
-        <div class="sec-title">Step 3: Seams &amp; Fix Red Stretch</div>
-        <button id="btnAutoFix" class="fix" data-help="Finds the worst red limb/area and previews adding a hidden seam cut to turn it Green.">Auto-Fix Red Spot</button>
+        <div class="sec-title">Step 3: Seams, Paint &amp; Nodes</div>
+        <button id="btnAutoFix" class="fix" data-help="Finds the worst red limb/area and previews adding a hidden seam cut to turn it Green.">🩹 Auto-Fix Red Spot</button>
 
         <div class="slider-row">
           <div class="slider-head"><span>Smooth / Relax Stretch</span><span id="lblRelax" style="color:var(--accent);">70%</span></div>
           <input id="slRelax" type="range" min="0" max="100" step="10" value="70" data-help="Relaxes stretched faces cleanly toward their 3D size with 0 foldovers." />
         </div>
 
-        <div class="sec-title" style="margin-top:2px;">3D &amp; 2D Seam Tools</div>
+        <div class="sec-title" style="margin-top:2px;">3D &amp; 2D Tools</div>
         <div id="toolButtons" class="col-btns"></div>
 
         <div class="row-btns" id="seamAssistRow">
-          <button id="btnSnapToggle" class="active" data-help="Snap ON locks seams along clean quad topology flow and parallel rings. Snap OFF lets you draw or slide seams freely.">Snap: ON</button>
-          <button id="btnFlipLoop" data-help="Rotates Cut Limb Ring angle by 45° (8 directions) to cross or follow limbs cleanly. On iPad: tap-and-drag directly on the model to steer 360°!">Rotate Loop 45°</button>
-          <button id="btnHoldRotate" data-help="Tap to toggle Orbit Lock (or hold the floating Hold: Orbit button) to rotate around the back without losing your seam!">Orbit Lock</button>
+          <button id="btnSnapToggle" class="active" data-help="Snap ON locks seams along clean quad topology flow and parallel rings. Snap OFF lets you draw or slide seams freely.">🧲 Snap: ON</button>
+          <button id="btnFlipLoop" data-help="Rotates Cut Limb Ring angle by 45° (8 directions) to cross or follow limbs cleanly. On iPad: tap-and-drag directly on the model to steer 360°!">🔁 Loop 45°</button>
+          <button id="btnHoldRotate" data-help="Tap to toggle Orbit Lock (or hold the floating Hold: Orbit button) to rotate around the back without losing your seam!">🔒 Orbit</button>
         </div>
-        <button id="btnOpenSliceStep3" data-help="Slice off a floor, stand, or unwanted base with a glowing 3D cutting plane.">Slice Floor / Stand Plane</button>
+        <button id="btnOpenSliceStep3" data-help="Open the 3D Split Tool to split into separate models or trim a floor/stand.">✂️ Split Tool</button>
         <div class="sec-title" style="margin-top:4px;">Mesh Resolution &amp; Refinement</div>
         <div class="row-btns" style="gap:4px;">
           <select id="selTargetVerts" style="flex:1;background:rgba(255,255,255,0.08);color:var(--text);border:1px solid var(--border);border-radius:6px;padding:4px 6px;font-size:11px;">
@@ -309,12 +316,12 @@
             <option value="500000">500k (Native Metal)</option>
             <option value="1000000">1M (Native Metal)</option>
           </select>
-          <button id="btnApplyRes" class="indigo" data-help="Subdivides or decimates the 3D mesh toward the selected vertex resolution target.">Match</button>
+          <button id="btnApplyRes" class="indigo" data-help="Subdivides or decimates the 3D mesh toward the selected vertex resolution target.">⚡ Match</button>
         </div>
         <div class="row-btns" style="gap:4px;">
-          <button id="btnSubdivide" data-help="1-to-4 watertight Loop subdivision (4x faces, smoother silhouette).">Subdivide 4&times;</button>
-          <button id="btnDecimate" data-help="Manifold-safe edge collapse reducing vertex count by ~30%.">Decimate</button>
-          <button id="btnSmoothMesh" data-help="Volume-preserving Taubin smoothing pass (removes scan bumps).">Smooth</button>
+          <button id="btnSubdivide" data-help="1-to-4 watertight Loop subdivision (4x faces, smoother silhouette).">➕ Subdiv</button>
+          <button id="btnDecimate" data-help="Manifold-safe edge collapse reducing vertex count by ~30%.">➖ Decim</button>
+          <button id="btnSmoothMesh" data-help="Volume-preserving Taubin smoothing pass (removes scan bumps).">💧 Smooth</button>
         </div>
       </div>
 
@@ -351,7 +358,7 @@
         <canvas id="lassoCanvas" class="vp-canvas" style="position:absolute;inset:0;pointer-events:none;z-index:3;"></canvas>
         <div id="slicePanel" class="panel" style="display:none;position:absolute;top:40px;right:10px;width:272px;max-height:calc(100% - 102px);overflow-y:auto;padding:9px;z-index:11;flex-direction:column;gap:6px;background:rgba(15,23,42,0.95);border-color:rgba(45,212,191,0.45);box-shadow:0 12px 28px rgba(0,0,0,0.55);">
           <div style="display:flex;justify-content:space-between;align-items:center;gap:4px;">
-            <span class="sec-title">✂️ 3D Paper Slicer</span>
+            <span class="sec-title">✂️ 3D Split Tool</span>
             <span id="sliceHitBadge" class="badge" style="font-size:10px;padding:1px 6px;">Ready</span>
             <button id="btnSliceCancel" style="padding:2px 7px;font-size:11px;">&times;</button>
           </div>
@@ -407,21 +414,21 @@
             </div>
             <button id="btnSliceResetSize" title="Reset sheet to full model size" style="padding:4px 7px;font-size:10px;">Full</button>
           </div>
-          <div style="font-size:10px;color:#94a3b8;line-height:1.3;">Tip: Drag the <b>4 teal corners</b> in 3D to resize for small areas (e.g. 1 leg), or drag <b>✥</b> to move!</div>
-          <label class="toggle" style="font-size:11px;padding:3px 6px;border-radius:7px;background:rgba(45,212,191,0.1);border:1px solid rgba(45,212,191,0.3);" data-help="Snaps the cut line onto existing vertices/nodes and hugs natural bends/creases (e.g. where a leg meets a body)!">
-            <span>Auto Node / Bend Snap</span>
+          <div style="font-size:10px;color:#94a3b8;line-height:1.3;">Drag <b>sheet/✥</b> to move • Drag <b>4 teal corners</b> to resize • Drag <b>↻</b> to tilt to any angle • <b>Double-tap</b> sheet to flip!</div>
+          <label class="toggle" style="font-size:11px;padding:3px 6px;border-radius:7px;background:rgba(45,212,191,0.1);border:1px solid rgba(45,212,191,0.3);" data-help="Snaps the split line onto existing vertices/nodes and hugs natural bends/creases (e.g. where a leg meets a body)!">
+            <span>🧲 Auto Node / Bend Snap</span>
             <input type="checkbox" id="chkSliceCreaseSnap" checked />
           </label>
           <div class="row-btns" style="gap:4px;">
-            <button id="btnSliceSplit" class="primary" style="flex:2;" data-help="Slices the model along the sheet, heals both ends watertightly, and separates the 2 parts!">✂️ Slice &amp; Separate</button>
+            <button id="btnSliceSplit" class="primary" style="flex:2;" data-help="Splits the model into 2 separate identified models (hidden internal cross-sections stay off the 2D wrap)!">✂️ Split into 2 Models</button>
             <button id="btnSliceFlip" title="Flip normal direction" style="flex:0.8;">⇄ Flip</button>
           </div>
           <div class="row-btns" style="gap:4px;">
-            <button id="btnSliceApply" class="fix" style="font-size:10.5px;" data-help="Trims off one side cleanly (Floor / Stand cut).">Floor Cut (1 Side)</button>
-            <button id="btnSliceRebuild" style="font-size:10.5px;" data-help="Animates all sliced parts smoothly back together into the whole model!">🔄 Rebuild All</button>
+            <button id="btnSliceApply" class="fix" style="font-size:10.5px;" data-help="Trims off one side cleanly (Floor / Stand cut).">🔪 Trim 1 Side</button>
+            <button id="btnSliceRebuild" style="font-size:10.5px;" data-help="Animates all split models smoothly back together into 1 whole model!">🔄 Rebuild All</button>
           </div>
           <div id="sliceHistoryWrap" style="display:none;border-top:1px solid var(--border);padding-top:5px;">
-            <div class="sec-title" style="margin-bottom:4px;">Active Slices (Undo Any)</div>
+            <div class="sec-title" style="margin-bottom:4px;">Active Splits (Undo Any)</div>
             <div id="sliceHistoryList" class="slice-list"></div>
           </div>
         </div>
@@ -735,7 +742,7 @@
 (() => {
   'use strict';
   if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
-    navigator.serviceWorker.register('./sw.js?v=8').then((reg) => reg.update()).catch(() => {});
+    navigator.serviceWorker.register('./sw.js?v=9').then((reg) => reg.update()).catch(() => {});
     let swRefreshed = false;
     navigator.serviceWorker.addEventListener('controllerchange', () => {
       if (!swRefreshed) { swRefreshed = true; location.reload(); }
@@ -743,18 +750,18 @@
   }
 
   const TOOLS = [
-    { id: 'orbit',  name: 'Inspect / Orbit', desc: 'Rotate only (never cuts)',     help: 'Safe view mode: drag to rotate, 2-finger pinch to zoom, 3-finger drag to pan, tap to sync 3D <-> 2D spots.' },
-    { id: 'paint',  name: 'Paint Brush',     desc: 'Brushes, pens, textures & stencils', help: 'Paint directly on 3D, 2D UV, or ANY Wrap Progress (0%–100%) with brushes, pens, rock/brick/hair/wood/grass textures, stencils & blend modes!' },
-    { id: 'paintErase', name: 'Erase Paint', desc: 'Restore base clay / clear layer', help: 'Erases painted strokes on the active layer cleanly across both 3D and 2D views.' },
-    { id: 'paintFill',  name: 'Fill Island', desc: 'Tap piece to flood-fill',      help: 'Tap any 3D or 2D island to fill that UV piece with the active color or procedural texture.' },
-    { id: 'eyedropper', name: 'Pick Color',  desc: 'Tap model or UV to sample',    help: 'Tap any spot on the 3D model or 2D sheet to sample its exact painted color.' },
-    { id: 'moveSeam',name:'Move Seam',       desc: 'Tap, slash, or circle seam',   help: 'Tap near an orange seam (54px touch grab!), or slash/circle around a seam to select it, then drag to slide it!' },
-    { id: 'pencil', name: 'Draw Seam Cut',   desc: 'Hold Orbit pill to spin',      help: 'Draw a magenta seam cut. Toggle Snap ON/OFF. On iPad: hold the floating Hold: Orbit button or use 2 fingers to spin!' },
-    { id: 'loop',   name: 'Cut Limb Ring',   desc: 'Touch & drag to aim 360°',     help: 'Touch and drag on the model to steer the yellow loop direction 360°, or tap Rotate Loop 45°! Release to preview.' },
-    { id: 'relax',  name: 'Smooth Brush',    desc: 'Paint away red stretch',       help: 'Brush over Red/Yellow triangles on the 3D model or 2D sheet to relax stretch cleanly with 0 foldovers.' },
-    { id: 'erase',  name: 'Erase Seam',      desc: 'Slash or circle seams to cut', help: 'Slash straight through or draw a lasso circle around orange seams to remove them in one swipe!' },
-    { id: 'addVert',name: 'Add Node',        desc: 'Tap 3D face to insert vertex', help: 'Tap anywhere on the 3D model to insert a new vertex/node (1-to-3 watertight split) with interpolated UVs!' },
-    { id: 'removeVert',name:'Remove Node',   desc: 'Tap 3D node to collapse',      help: 'Tap any 3D vertex/node to safely collapse and remove it while keeping the mesh watertight and manifold!' }
+    { id: 'orbit',  name: '🔄 Orbit / Inspect', desc: 'Rotate only (never cuts)',     help: 'Safe view mode: drag to rotate, 2-finger pinch to zoom, 3-finger drag to pan, tap to sync 3D <-> 2D spots.' },
+    { id: 'paint',  name: '🖌️ Paint Brush',     desc: 'Brushes, pens, textures & stencils', help: 'Paint directly on 3D, 2D UV, or ANY Wrap Progress (0%–100%) with brushes, pens, rock/brick/hair/wood/grass textures, stencils & blend modes!' },
+    { id: 'paintErase', name: '🧽 Erase Paint', desc: 'Restore base clay / clear layer', help: 'Erases painted strokes on the active layer cleanly across both 3D and 2D views.' },
+    { id: 'paintFill',  name: '🪣 Fill Island', desc: 'Tap piece to flood-fill',      help: 'Tap any 3D or 2D island to fill that UV piece with the active color or procedural texture.' },
+    { id: 'eyedropper', name: '💉 Pick Color',  desc: 'Tap model or UV to sample',    help: 'Tap any spot on the 3D model or 2D sheet to sample its exact painted color.' },
+    { id: 'moveSeam',name:'↔️ Move Seam',       desc: 'Tap, slash, or circle seam',   help: 'Tap near an orange seam (54px touch grab!), or slash/circle around a seam to select it, then drag to slide it!' },
+    { id: 'pencil', name: '✏️ Draw Seam',       desc: 'Hold Orbit pill to spin',      help: 'Draw a magenta seam cut. Toggle Snap ON/OFF. On iPad: hold the floating Hold: Orbit button or use 2 fingers to spin!' },
+    { id: 'loop',   name: '✂️ Cut Limb Ring',   desc: 'Touch & drag to aim 360°',     help: 'Touch and drag on the model to steer the yellow loop direction 360°, or tap Loop 45°! Release to preview.' },
+    { id: 'relax',  name: '💧 Smooth Brush',    desc: 'Paint away red stretch',       help: 'Brush over Red/Yellow triangles on the 3D model or 2D sheet to relax stretch cleanly with 0 foldovers.' },
+    { id: 'erase',  name: '🧹 Erase Seam',      desc: 'Slash or circle seams to cut', help: 'Slash straight through or draw a lasso circle around orange seams to remove them in one swipe!' },
+    { id: 'addVert',name: '➕ Add Node',        desc: 'Tap 3D face to insert vertex', help: 'Tap anywhere on the 3D model to insert a new vertex/node (1-to-3 watertight split) with interpolated UVs!' },
+    { id: 'removeVert',name:'➖ Remove Node',   desc: 'Tap 3D node to collapse',      help: 'Tap any 3D vertex/node to safely collapse and remove it while keeping the mesh watertight and manifold!' }
   ];
 
   const sub3 = (a, b) => [a[0]-b[0], a[1]-b[1], a[2]-b[2]];
@@ -908,6 +915,308 @@
     };
     return mesh;
   }
+
+  // ===== Curated 8-Model Practice & Sculpt Library (All 1-Piece Watertight!) =====
+  function buildLatheMesh(name, profilePts, segR = 40, deformFn = null) {
+    // profilePts: array of [r, y] from bottom pole (r=0) to top pole (r=0)
+    const pos = [], tris = [], quads = [];
+    const botIdx = pos.length;
+    const pBot = deformFn ? deformFn(0, profilePts[0][1], 0, 0) : [0, profilePts[0][1], 0];
+    pos.push(pBot);
+    const rings = [];
+    for (let i = 1; i < profilePts.length - 1; i++) {
+      const [r, y] = profilePts[i], ring = [];
+      for (let j = 0; j < segR; j++) {
+        const ang = (j / segR) * Math.PI * 2;
+        const px = Math.cos(ang) * r, pz = Math.sin(ang) * r;
+        ring.push(pos.length);
+        pos.push(deformFn ? deformFn(px, y, pz, ang) : [px, y, pz]);
+      }
+      rings.push(ring);
+    }
+    const topIdx = pos.length;
+    const last = profilePts[profilePts.length - 1];
+    pos.push(deformFn ? deformFn(0, last[1], 0, 0) : [0, last[1], 0]);
+    for (let j = 0; j < segR; j++) {
+      const jn = (j + 1) % segR;
+      tris.push([botIdx, rings[0][j], rings[0][jn]]);
+    }
+    for (let i = 0; i < rings.length - 1; i++) {
+      for (let j = 0; j < segR; j++) {
+        const jn = (j + 1) % segR;
+        const a = rings[i][j], b = rings[i + 1][j], c = rings[i + 1][jn], d = rings[i][jn];
+        quads.push([a, b, c, d]);
+        tris.push([a, b, c], [a, c, d]);
+      }
+    }
+    const topRing = rings[rings.length - 1];
+    for (let j = 0; j < segR; j++) {
+      const jn = (j + 1) % segR;
+      tris.push([topIdx, topRing[jn], topRing[j]]);
+    }
+    return createMesh(name, pos, tris, quads);
+  }
+
+  function buildSDFSurfaceNetModel(name, sdfFn, lo, hi, voxel) {
+    const nx = Math.ceil((hi[0] - lo[0]) / voxel) + 3;
+    const ny = Math.ceil((hi[1] - lo[1]) / voxel) + 3;
+    const nz = Math.ceil((hi[2] - lo[2]) / voxel) + 3;
+    const ox = lo[0] - voxel, oy = lo[1] - voxel, oz = lo[2] - voxel;
+    const idx3 = (x, y, z) => (z * ny + y) * nx + x;
+    const sdf = new Float32Array(nx * ny * nz), occ = new Uint8Array(nx * ny * nz);
+    for (let z = 0; z < nz; z++) {
+      const pz = oz + z * voxel;
+      for (let y = 0; y < ny; y++) {
+        const py = oy + y * voxel;
+        for (let x = 0; x < nx; x++) {
+          const id = idx3(x, y, z);
+          if (x <= 1 || x >= nx - 2 || y <= 1 || y >= ny - 2 || z <= 1 || z >= nz - 2) {
+            sdf[id] = voxel; occ[id] = 0; continue;
+          }
+          const v = sdfFn(ox + x * voxel, py, pz);
+          sdf[id] = Math.abs(v) < 1e-5 ? (v < 0 ? -1e-5 : 1e-5) : v;
+          occ[id] = sdf[id] < 0 ? 1 : 0;
+        }
+      }
+    }
+    for (let pass = 0; pass < 8; pass++) {
+      let fixed = 0;
+      for (let z = 1; z < nz - 1; z++) for (let y = 1; y < ny - 1; y++) for (let x = 1; x < nx - 1; x++) {
+        const a = occ[idx3(x,y,z)], b = occ[idx3(x+1,y,z)], c = occ[idx3(x,y+1,z)], d = occ[idx3(x+1,y+1,z)];
+        if (a && d && !b && !c) { occ[idx3(x+1,y,z)] = 1; sdf[idx3(x+1,y,z)] = -1e-4; fixed++; }
+        else if (!a && !d && b && c) { occ[idx3(x,y,z)] = 1; sdf[idx3(x,y,z)] = -1e-4; fixed++; }
+        const a2 = occ[idx3(x,y,z)], c2 = occ[idx3(x,y+1,z)], e = occ[idx3(x,y,z+1)], f = occ[idx3(x,y+1,z+1)];
+        if (a2 && f && !c2 && !e) { occ[idx3(x,y+1,z)] = 1; sdf[idx3(x,y+1,z)] = -1e-4; fixed++; }
+        else if (!a2 && !f && c2 && e) { occ[idx3(x,y,z)] = 1; sdf[idx3(x,y,z)] = -1e-4; fixed++; }
+        const a3 = occ[idx3(x,y,z)], b3 = occ[idx3(x+1,y,z)], e3 = occ[idx3(x,y,z+1)], g = occ[idx3(x+1,y,z+1)];
+        if (a3 && g && !b3 && !e3) { occ[idx3(x+1,y,z)] = 1; sdf[idx3(x+1,y,z)] = -1e-4; fixed++; }
+        else if (!a3 && !g && b3 && e3) { occ[idx3(x,y,z)] = 1; sdf[idx3(x,y,z)] = -1e-4; fixed++; }
+      }
+      if (!fixed) break;
+    }
+    const cellVert = new Int32Array(nx * ny * nz).fill(-1), pos = [];
+    const cc = [[0,0,0],[1,0,0],[0,1,0],[1,1,0],[0,0,1],[1,0,1],[0,1,1],[1,1,1]];
+    const ce = [[0,1],[2,3],[4,5],[6,7],[0,2],[1,3],[4,6],[5,7],[0,4],[1,5],[2,6],[3,7]];
+    for (let z = 0; z < nz - 1; z++) for (let y = 0; y < ny - 1; y++) for (let x = 0; x < nx - 1; x++) {
+      const vals = cc.map(([dx,dy,dz]) => sdf[idx3(x+dx,y+dy,z+dz)]);
+      let mask = 0; for (let i = 0; i < 8; i++) if (vals[i] < 0) mask |= (1 << i);
+      if (mask === 0 || mask === 255) continue;
+      let sx = 0, sy = 0, sz = 0, cnt = 0;
+      for (const [a, b] of ce) {
+        if ((vals[a] < 0) === (vals[b] < 0)) continue;
+        const t = vals[a] / (vals[a] - vals[b]);
+        sx += x + cc[a][0] + (cc[b][0] - cc[a][0]) * t;
+        sy += y + cc[a][1] + (cc[b][1] - cc[a][1]) * t;
+        sz += z + cc[a][2] + (cc[b][2] - cc[a][2]) * t;
+        cnt++;
+      }
+      cellVert[idx3(x,y,z)] = pos.length;
+      pos.push([ox + (sx/cnt)*voxel, oy + (sy/cnt)*voxel, oz + (sz/cnt)*voxel]);
+    }
+    const quads = [], tris = [];
+    for (let z = 1; z < nz - 1; z++) for (let y = 1; y < ny - 1; y++) for (let x = 1; x < nx - 1; x++) {
+      const s0 = sdf[idx3(x,y,z)] < 0;
+      const emit = (q) => { quads.push(q); tris.push([q[0],q[1],q[2]], [q[0],q[2],q[3]]); };
+      if (s0 !== (sdf[idx3(x+1,y,z)] < 0)) {
+        const v0=cellVert[idx3(x,y-1,z-1)],v1=cellVert[idx3(x,y,z-1)],v2=cellVert[idx3(x,y,z)],v3=cellVert[idx3(x,y-1,z)];
+        if (v0>=0&&v1>=0&&v2>=0&&v3>=0) emit(s0?[v0,v1,v2,v3]:[v0,v3,v2,v1]);
+      }
+      if (s0 !== (sdf[idx3(x,y+1,z)] < 0)) {
+        const v0=cellVert[idx3(x-1,y,z-1)],v1=cellVert[idx3(x-1,y,z)],v2=cellVert[idx3(x,y,z)],v3=cellVert[idx3(x,y,z-1)];
+        if (v0>=0&&v1>=0&&v2>=0&&v3>=0) emit(s0?[v0,v1,v2,v3]:[v0,v3,v2,v1]);
+      }
+      if (s0 !== (sdf[idx3(x,y,z+1)] < 0)) {
+        const v0=cellVert[idx3(x-1,y-1,z)],v1=cellVert[idx3(x,y-1,z)],v2=cellVert[idx3(x,y,z)],v3=cellVert[idx3(x-1,y,z)];
+        if (v0>=0&&v1>=0&&v2>=0&&v3>=0) emit(s0?[v0,v1,v2,v3]:[v0,v3,v2,v1]);
+      }
+    }
+    // 4 Taubin passes + SDF surface projection for crisp normals
+    const adj = Array.from({ length: pos.length }, () => new Set());
+    for (const [a,b,c,d] of quads) { adj[a].add(b);adj[a].add(d);adj[b].add(a);adj[b].add(c);adj[c].add(b);adj[c].add(d);adj[d].add(c);adj[d].add(a); }
+    for (let st = 0; st < 4; st++) {
+      const lam = st % 2 === 0 ? 0.42 : -0.44;
+      const nxt = pos.map((p, i) => {
+        if (!adj[i].size) return p;
+        let sx=0,sy=0,sz=0; for (const nb of adj[i]) { sx+=pos[nb][0];sy+=pos[nb][1];sz+=pos[nb][2]; }
+        const inv = 1/adj[i].size;
+        return [p[0]+(sx*inv-p[0])*lam, p[1]+(sy*inv-p[1])*lam, p[2]+(sz*inv-p[2])*lam];
+      });
+      for (let i = 0; i < pos.length; i++) pos[i] = nxt[i];
+    }
+    const eps = 0.005;
+    for (let i = 0; i < pos.length; i++) {
+      let [px, py, pz] = pos[i];
+      const f = sdfFn(px, py, pz);
+      const gx = (sdfFn(px+eps,py,pz)-sdfFn(px-eps,py,pz))/(2*eps);
+      const gy = (sdfFn(px,py+eps,pz)-sdfFn(px,py-eps,pz))/(2*eps);
+      const gz = (sdfFn(px,py,pz+eps)-sdfFn(px,py,pz-eps))/(2*eps);
+      const g2 = gx*gx+gy*gy+gz*gz;
+      if (g2 > 1e-8) { const k = Math.max(-voxel*0.4, Math.min(voxel*0.4, f/g2)); pos[i] = [px-gx*k, py-gy*k, pz-gz*k]; }
+    }
+    return createMesh(name, pos, tris, quads);
+  }
+
+  function buildTrainingBox() {
+    // Crisp beveled 10x10x10 subdivided cube (perfect for learning seams, box nets & splitting!)
+    const N = 10, pos = [], vMap = new Map(), quads = [], tris = [];
+    const getV = (ix, iy, iz) => {
+      const key = `${ix},${iy},${iz}`;
+      if (vMap.has(key)) return vMap.get(key);
+      let x = (ix / N) * 2 - 1, y = (iy / N) * 2 - 1, z = (iz / N) * 2 - 1;
+      // Gentle smooth bevel on corners & edges
+      const r = 0.14;
+      const bx = Math.max(0, Math.abs(x) - (1 - r)), by = Math.max(0, Math.abs(y) - (1 - r)), bz = Math.max(0, Math.abs(z) - (1 - r));
+      const bl = Math.hypot(bx, by, bz);
+      if (bl > r) {
+        const sc = r / bl;
+        x = Math.sign(x) * ((1 - r) + bx * sc);
+        y = Math.sign(y) * ((1 - r) + by * sc);
+        z = Math.sign(z) * ((1 - r) + bz * sc);
+      }
+      const id = pos.length; pos.push([x * 0.95, (y + 1) * 0.95, z * 0.95]); vMap.set(key, id); return id;
+    };
+    const emitFace = (fn) => {
+      for (let u = 0; u < N; u++) for (let v = 0; v < N; v++) {
+        const a = fn(u, v), b = fn(u + 1, v), c = fn(u + 1, v + 1), d = fn(u, v + 1);
+        quads.push([a, b, c, d]); tris.push([a, b, c], [a, c, d]);
+      }
+    };
+    emitFace((u, v) => getV(u, v, N));       // +Z
+    emitFace((u, v) => getV(N - u, v, 0));   // -Z
+    emitFace((u, v) => getV(N, v, N - u));   // +X
+    emitFace((u, v) => getV(0, v, u));       // -X
+    emitFace((u, v) => getV(u, N, N - v));   // +Y
+    emitFace((u, v) => getV(u, 0, v));       // -Y
+    return createMesh('Training Box', pos, tris, quads);
+  }
+
+  function buildCottageHouse() {
+    const smin = (a, b, k) => { const h = Math.max(k - Math.abs(a - b), 0) / k; return Math.min(a, b) - h * h * k * 0.25; };
+    const sdBox = (px, py, pz, cx, cy, cz, bx, by, bz, r = 0.04) => {
+      const qx = Math.abs(px - cx) - bx, qy = Math.abs(py - cy) - by, qz = Math.abs(pz - cz) - bz;
+      return Math.hypot(Math.max(qx, 0), Math.max(qy, 0), Math.max(qz, 0)) + Math.min(Math.max(qx, Math.max(qy, qz)), 0) - r;
+    };
+    const houseSDF = (x, y, z) => {
+      // Main cottage walls
+      let d = sdBox(x, y, z, 0, 0.58, 0, 0.82, 0.55, 0.68, 0.03);
+      // Pitched gable roof prism with eaves overhang
+      const rx = Math.abs(x), ry = y - 1.12;
+      const roofSlope = Math.max((rx * 0.76 + ry * 0.65) - 0.72, -ry - 0.05);
+      const roofZ = Math.abs(z) - 0.80;
+      const roof = Math.max(roofSlope, roofZ) - 0.025;
+      d = smin(d, roof, 0.035);
+      // Chimney on right roof slope
+      const chim = sdBox(x, y, z, 0.45, 1.62, -0.22, 0.14, 0.34, 0.14, 0.02);
+      d = smin(d, chim, 0.03);
+      // Front porch canopy & step
+      const porch = sdBox(x, y, z, 0, 0.12, 0.84, 0.34, 0.10, 0.18, 0.02);
+      d = smin(d, porch, 0.025);
+      return d;
+    };
+    return buildSDFSurfaceNetModel('Cottage House', houseSDF, [-1.20, -0.22, -1.05], [1.20, 2.20, 1.25], 0.095);
+  }
+
+  function buildOrganicApple() {
+    const prof = [];
+    const N = 26;
+    for (let i = 0; i <= N; i++) {
+      const t = i / N, ang = t * Math.PI;
+      // Classic apple heart-dimpled profile
+      const r = i === 0 || i === N ? 0 : Math.pow(Math.sin(ang), 0.82) * (0.86 + 0.14 * Math.sin(ang * 2 - 0.5));
+      let y = -Math.cos(ang) * 0.88;
+      // Top & bottom dimples
+      if (t < 0.16) y += (0.16 - t) * 1.1;
+      if (t > 0.84) y -= (t - 0.84) * 1.35;
+      prof.push([Math.max(0, r), y + 0.95]);
+    }
+    return buildLatheMesh('Organic Apple', prof, 38, (x, y, z, ang) => {
+      const lobe = 1 + 0.035 * Math.cos(ang * 5);
+      return [x * lobe, y, z * lobe];
+    });
+  }
+
+  function buildCeramicVase() {
+    const prof = [
+      [0, 0.02], [0.36, 0.02], [0.42, 0.07], [0.35, 0.16], [0.42, 0.32],
+      [0.64, 0.62], [0.76, 0.95], [0.72, 1.28], [0.54, 1.56], [0.32, 1.82],
+      [0.25, 2.06], [0.30, 2.26], [0.40, 2.40], [0.34, 2.44], [0.22, 2.38], [0, 2.32]
+    ];
+    return buildLatheMesh('Ceramic Vase', prof, 40);
+  }
+
+  function buildCoffeeMug() {
+    const smin = (a, b, k) => { const h = Math.max(k - Math.abs(a - b), 0) / k; return Math.min(a, b) - h * h * k * 0.25; };
+    const mugSDF = (x, y, z) => {
+      const r = Math.hypot(x, z);
+      // Outer cylinder
+      const cylOut = Math.max(r - 0.62, Math.abs(y - 0.72) - 0.70) - 0.04;
+      // Hollow interior
+      const cylIn = Math.max(r - 0.51, -(y - 0.16));
+      let d = Math.max(cylOut, -cylIn);
+      // Sculpted C-handle on +X
+      const hx = x - 0.60, hy = y - 0.74;
+      const ring = Math.hypot(Math.hypot(hx, hy) - 0.34, z) - 0.095;
+      const handle = Math.max(ring, -(x - 0.56));
+      d = smin(d, handle, 0.06);
+      return d;
+    };
+    return buildSDFSurfaceNetModel('Coffee Mug', mugSDF, [-0.8, -0.05, -0.8], [1.15, 1.55, 0.8], 0.085);
+  }
+
+  function buildRetroRocket() {
+    const smin = (a, b, k) => { const h = Math.max(k - Math.abs(a - b), 0) / k; return Math.min(a, b) - h * h * k * 0.25; };
+    const rocketSDF = (x, y, z) => {
+      const r = Math.hypot(x, z);
+      // Fuselage + tapered nosecone
+      const t = Math.max(0, Math.min(1, (y - 0.32) / 2.25));
+      const rad = t < 0.55 ? (0.36 + 0.12 * Math.sin(t / 0.55 * Math.PI)) : (0.36 * Math.pow(Math.max(0, 1 - (t - 0.55) / 0.45), 0.78));
+      let d = Math.max(r - rad, Math.max(0.28 - y, y - 2.60));
+      // Engine nozzle bell
+      const noz = Math.max(r - (0.24 - (y - 0.08) * 0.25), Math.max(0.05 - y, y - 0.34));
+      d = smin(d, noz, 0.04);
+      // 4 swept fins along +-X and +-Z
+      const fin = (u, v) => {
+        const fy = y - 0.52;
+        const slope = Math.max(Math.abs(u) - (0.78 - fy * 0.52), Math.abs(v) - 0.045);
+        return Math.max(slope, Math.max(0.10 - y, y - 1.12));
+      };
+      d = smin(d, fin(x, z), 0.05);
+      d = smin(d, fin(z, x), 0.05);
+      return d;
+    };
+    return buildSDFSurfaceNetModel('Retro Rocket', rocketSDF, [-1.10, -0.20, -1.10], [1.10, 2.88, 1.10], 0.085);
+  }
+
+  function buildTeddyBear() {
+    const smin = (a, b, k) => { const h = Math.max(k - Math.abs(a - b), 0) / k; return Math.min(a, b) - h * h * k * 0.25; };
+    const sdEll = (px,py,pz,cx,cy,cz,rx,ry,rz) => {
+      const x=(px-cx)/rx, y=(py-cy)/ry, z=(pz-cz)/rz, k0=Math.hypot(x,y,z);
+      if (k0<1e-6) return -Math.min(rx,ry,rz);
+      return k0*(k0-1)/Math.hypot(x/rx,y/ry,z/rz);
+    };
+    const bearSDF = (x, y, z) => {
+      const ax = Math.abs(x);
+      let d = sdEll(x, y, z, 0, 0.72, 0, 0.56, 0.62, 0.50); // Belly
+      d = smin(d, sdEll(x, y, z, 0, 1.56, 0.04, 0.48, 0.45, 0.44), 0.14); // Head
+      d = smin(d, sdEll(x, y, z, 0, 1.46, 0.42, 0.22, 0.17, 0.19), 0.08); // Snout
+      d = smin(d, sdEll(ax, y, z, 0.36, 1.94, 0.0, 0.16, 0.16, 0.11), 0.06); // Ears
+      d = smin(d, sdEll(ax, y, z, 0.62, 0.96, 0.14, 0.22, 0.34, 0.20), 0.12); // Arms
+      d = smin(d, sdEll(ax, y, z, 0.38, 0.24, 0.34, 0.24, 0.24, 0.38), 0.10); // Seated Legs
+      return d;
+    };
+    return buildSDFSurfaceNetModel('Teddy Bear', bearSDF, [-0.95, -0.08, -0.68], [0.95, 2.20, 0.88], 0.082);
+  }
+
+  const MODEL_LIBRARY = [
+    { id: 'trex',   icon: '🦖', name: 'HD T-Rex Dinosaur',  desc: 'High-def sculpted T-Rex (default)' },
+    { id: 'box',    icon: '📦', name: 'Training Box',       desc: 'Beveled cube for learning seams & nets' },
+    { id: 'house',  icon: '🏠', name: 'Cottage House',      desc: 'Gabled roof, eaves, chimney & porch' },
+    { id: 'apple',  icon: '🍎', name: 'Organic Apple',      desc: 'Smooth dimpled fruit form' },
+    { id: 'vase',   icon: '🏺', name: 'Ceramic Vase',       desc: 'Flared amphora for tube wraps' },
+    { id: 'mug',    icon: '☕', name: 'Coffee Mug',         desc: 'Hollow cup with sculpted C-handle' },
+    { id: 'rocket', icon: '🚀', name: 'Retro Rocket',       desc: 'Fuselage & 4 fins for localized splits' },
+    { id: 'bear',   icon: '🧸', name: 'Teddy Bear',         desc: 'Seated plush bear character' }
+  ];
 
   // ===== Multi-Photo Object Detection, Visual Hull 3D Reconstruction & Plane Slicer =====
   function detectObjectMask(rgba, w, h, sensitivity = 48, bottomTrimPct = 0) {
@@ -1588,7 +1897,7 @@
     const sb = options.sheetBounds || null;
 
     // Helper: flood-fill triangle list without crossing barrier edges, then partition into +n and -n halves
-    const partitionAndCap = (allPos, allTris, triHintSide, barrierEdgeSet) => {
+    const partitionAndCap = (allPos, allTris, triHintSide, barrierEdgeSet, allCapFlags = null) => {
       const tc = allTris.length;
       const e2t = new Map();
       for (let ti = 0; ti < tc; ti++) {
@@ -1628,7 +1937,7 @@
         for (let i = 1; i < comps.length; i++) comps[i].side = -1;
       }
       const buildSide = (targetSign, capNormalHint) => {
-        const newPos = [], vMap = new Map(), newTris = [], dirEdges = new Set();
+        const newPos = [], vMap = new Map(), newTris = [], newCapFlags = [], dirEdges = new Set();
         const mapV = (vi) => {
           if (vMap.has(vi)) return vMap.get(vi);
           const id = newPos.length; newPos.push([...allPos[vi]]); vMap.set(vi, id); return id;
@@ -1639,17 +1948,22 @@
             const [a, b, c] = allTris[ti];
             const na = mapV(a), nb = mapV(b), nc = mapV(c);
             newTris.push([na, nb, nc]);
+            newCapFlags.push(allCapFlags ? allCapFlags[ti] : 0);
             dirEdges.add(`${na}:${nb}`); dirEdges.add(`${nb}:${nc}`); dirEdges.add(`${nc}:${na}`);
           }
         }
         if (newTris.length < 3) return null;
+        const capStart = newTris.length;
         const capEdges = [];
         for (const key of dirEdges) {
           const [u, v] = key.split(':').map(Number);
           if (!dirEdges.has(`${v}:${u}`)) capEdges.push([v, u]);
         }
         capOpenBoundaryEdges(newPos, newTris, capEdges, capNormalHint);
-        return createMesh(mesh.name, newPos, newTris, []);
+        while (newCapFlags.length < newTris.length) newCapFlags.push(1);
+        const outM = createMesh(mesh.name, newPos, newTris, []);
+        outM.capFlags = new Uint8Array(newCapFlags);
+        return outM;
       };
       const posMesh = buildSide(1, scale3(nP, -1));
       const negMesh = buildSide(-1, nP);
@@ -1667,7 +1981,7 @@
         const touchesCut = barrierSet.has(edgeKey(a, b)) || barrierSet.has(edgeKey(b, c)) || barrierSet.has(edgeKey(c, a));
         if (touchesCut) triHint[ti] = preview.triSide[ti];
       }
-      return partitionAndCap(mesh.positions, mesh.triangles, triHint, barrierSet);
+      return partitionAndCap(mesh.positions, mesh.triangles, triHint, barrierSet, mesh.capFlags || null);
     }
 
     // Exact flat-plane localized dual split: only splits triangles inside the finite paper sheet!
@@ -1708,12 +2022,13 @@
     }
     if (!anySplit) return null;
 
-    const allTris = [], triHint = [], barrierSet = new Set();
+    const allTris = [], triHint = [], allCap = [], barrierSet = new Set();
     for (let ti = 0; ti < mesh.triangles.length; ti++) {
       const [i0, i1, i2] = mesh.triangles[ti];
+      const wasCap = mesh.capFlags ? mesh.capFlags[ti] : 0;
       if (!splitFlag[ti]) {
         allTris.push([i0, i1, i2]);
-        triHint.push(0);
+        triHint.push(0); allCap.push(wasCap);
         continue;
       }
       const verts = [i0, i1, i2];
@@ -1724,32 +2039,35 @@
       if (kc === 1) {
         // A is +1, B & C are -1
         const cAB = cutVert(A, B), cCA = cutVert(C, A);
-        allTris.push([A, cAB, cCA]); triHint.push(1);
-        allTris.push([cAB, B, C], [cAB, C, cCA]); triHint.push(-1, -1);
+        allTris.push([A, cAB, cCA]); triHint.push(1); allCap.push(wasCap);
+        allTris.push([cAB, B, C], [cAB, C, cCA]); triHint.push(-1, -1); allCap.push(wasCap, wasCap);
         barrierSet.add(edgeKey(cAB, cCA));
       } else {
         // A & B are +1, C is -1
         const cBC = cutVert(B, C), cCA = cutVert(C, A);
-        allTris.push([A, B, cBC], [A, cBC, cCA]); triHint.push(1, 1);
-        allTris.push([cBC, C, cCA]); triHint.push(-1);
+        allTris.push([A, B, cBC], [A, cBC, cCA]); triHint.push(1, 1); allCap.push(wasCap, wasCap);
+        allTris.push([cBC, C, cCA]); triHint.push(-1); allCap.push(wasCap);
         barrierSet.add(edgeKey(cBC, cCA));
       }
     }
-    return partitionAndCap(allPos, allTris, triHint, barrierSet);
+    return partitionAndCap(allPos, allTris, triHint, barrierSet, allCap);
   }
 
   function combineAssemblyParts(parts, baseName) {
-    const positions = [], triangles = [], partIDs = [];
+    const positions = [], triangles = [], partIDs = [], capFlags = [];
     for (const part of parts) {
       const vOff = positions.length;
       for (const p of part.mesh.positions) positions.push([...p]);
-      for (const [a, b, c] of part.mesh.triangles) {
+      for (let ti = 0; ti < part.mesh.triangles.length; ti++) {
+        const [a, b, c] = part.mesh.triangles[ti];
         triangles.push([a + vOff, b + vOff, c + vOff]);
         partIDs.push(part.id);
+        capFlags.push(part.mesh.capFlags ? part.mesh.capFlags[ti] : 0);
       }
     }
-    const merged = createMesh(baseName || 'Sliced Model', positions, triangles, []);
+    const merged = createMesh(baseName || 'Split Model', positions, triangles, []);
     merged.partIDs = new Int32Array(partIDs);
+    merged.capFlags = new Uint8Array(capFlags);
     return merged;
   }
 
@@ -2339,16 +2657,18 @@
 
   function extractIslands(mesh, topo, seamEdges) {
     const tc = mesh.triangles.length, vis = new Uint8Array(tc), islands = [];
+    const caps = mesh.capFlags;
     let nextID = 0;
     for (let s = 0; s < tc; s++) {
-      if (vis[s]) continue; vis[s] = 1;
+      if (vis[s] || (caps && caps[s])) continue;
+      vis[s] = 1;
       const q = [s], islandTris = [];
       for (let h = 0; h < q.length; h++) {
         const t = q[h]; islandTris.push(t);
         const [a, b, c] = mesh.triangles[t];
         for (const k of [edgeKey(a,b), edgeKey(b,c), edgeKey(c,a)]) {
           if (seamEdges.has(k)) continue;
-          for (const nb of (topo.e2t.get(k) || [])) if (!vis[nb]) { vis[nb] = 1; q.push(nb); }
+          for (const nb of (topo.e2t.get(k) || [])) if (!vis[nb] && !(caps && caps[nb])) { vis[nb] = 1; q.push(nb); }
         }
       }
       const vToLocalTris = new Map();
@@ -2518,7 +2838,9 @@
     if (!tc) return { overall: 0, perTri: [], good: 0, mod: 0, sev: 0, comp: 0, flipped: 0 };
     const useRelief = Boolean(mesh.peakReliefPct > 0 && mesh.cornerPeakZ && mesh.cornerPeakZ.length === tc * 3);
     let area3DSum = 0, area2DSum = 0;
+    const caps = mesh.capFlags;
     for (let i = 0; i < tc; i++) {
+      if (caps && caps[i]) continue;
       const [i0, i1, i2] = mesh.triangles[i], p0 = mesh.positions[i0], p1 = mesh.positions[i1], p2 = mesh.positions[i2];
       area3DSum += 0.5 * len3(cross3(sub3(p1, p0), sub3(p2, p0)));
       const b = i*6;
@@ -2539,6 +2861,7 @@
     const perTri = new Array(tc);
     let errSum = 0, good = 0, mod = 0, sev = 0, comp = 0, flippedCount = 0;
     for (let i = 0; i < tc; i++) {
+      if (caps && caps[i]) { perTri[i] = { cls: -1, stretch: 0 }; continue; }
       const [i0, i1, i2] = mesh.triangles[i], p0 = mesh.positions[i0], p1 = mesh.positions[i1], p2 = mesh.positions[i2];
       const e1 = sub3(p1, p0), e2 = sub3(p2, p0), l1 = len3(e1), area3D = 0.5*len3(cross3(e1, e2));
       if (l1 < 1e-7 || area3D < 1e-10) { perTri[i] = { cls: 0, stretch: 0 }; good++; continue; }
@@ -3787,8 +4110,9 @@
   const fsMesh = `
     precision mediump float;
     varying vec3 vNorm, vBary; varying vec2 vUV; varying float vCls, vStretch, vHi;
-    uniform sampler2D uTex; uniform vec4 uFlags; uniform float uTime;
+    uniform sampler2D uTex; uniform vec4 uFlags; uniform float uTime, uMorph;
     vec3 heatColor(float c) {
+      if (c < -0.5) return vec3(0.46, 0.52, 0.62);
       if (c < 0.5) return vec3(0.18, 0.80, 0.44);
       if (c < 1.5) return vec3(0.95, 0.77, 0.06);
       if (c < 2.5) return vec3(0.91, 0.30, 0.24);
@@ -3796,13 +4120,18 @@
     }
     void main() {
       if (vHi < -0.5) discard;
+      if (vCls < -0.5 && uMorph > 0.12) discard;
       vec3 n = normalize(vNorm);
       float ndotl = max(0.0, dot(n, normalize(vec3(0.45, 0.72, 0.65))));
       float rim = pow(1.0 - clamp(abs(n.z), 0.0, 1.0), 2.2) * 0.22;
       float light = 0.34 + ndotl * 0.62 + rim;
       vec3 col = vec3(0.76, 0.78, 0.82);
-      if (uFlags.z > 0.5) { vec4 t = texture2D(uTex, vec2(vUV.x, 1.0 - vUV.y)); col = mix(vec3(0.85), t.rgb, t.a); }
-      if (uFlags.x > 0.5) { vec3 hc = heatColor(vCls); col = uFlags.z > 0.5 ? mix(col, hc, 0.55) : mix(vec3(0.22), hc, 0.84); }
+      if (vCls < -0.5) {
+        col = vec3(0.42, 0.49, 0.58);
+      } else {
+        if (uFlags.z > 0.5) { vec4 t = texture2D(uTex, vec2(vUV.x, 1.0 - vUV.y)); col = mix(vec3(0.85), t.rgb, t.a); }
+        if (uFlags.x > 0.5 && vCls >= 0.0) { vec3 hc = heatColor(vCls); col = uFlags.z > 0.5 ? mix(col, hc, 0.55) : mix(vec3(0.22), hc, 0.84); }
+      }
       vec3 lit = col * light;
       if (vHi > 0.5) lit = mix(lit, vec3(1.0, 0.92, 0.20), 0.72);
       else if (vHi > 0.1) lit = mix(lit, vec3(0.20, 0.92, 0.96), 0.22);
@@ -3980,8 +4309,8 @@
         curParts = nextParts.map((p, idx) => ({
           ...p,
           id: idx,
-          label: `P${idx + 1}`,
-          name: `Part ${idx + 1}`,
+          label: `M${idx + 1}`,
+          name: `Model ${idx + 1}`,
           color: PART_COLORS[idx % PART_COLORS.length]
         }));
       }
@@ -4098,7 +4427,7 @@
     if (typeof syncAssemblyUI === 'function') syncAssemblyUI();
   }
 
-  function loadAndSolveMesh(newMesh, resetCam = true, preserveAssembly = false) {
+  function loadAndSolveMesh(newMesh, resetCam = true, preserveAssembly = false, startUnseamed = true) {
     if (!preserveAssembly) initAssembly(newMesh);
     state.mesh = newMesh;
     if (!state.mesh.partIDs) state.mesh.partIDs = new Int32Array(state.mesh.triangles.length);
@@ -4111,7 +4440,15 @@
       state.cam.target = [(lo[0]+hi[0])*0.5, (lo[1]+hi[1])*0.5, (lo[2]+hi[2])*0.5];
       state.cam.dist = Math.max(0.5, len3(sub3(hi, lo)) * 1.15);
     }
-    applyLayoutAndUnwrap(true);
+    if (startUnseamed) {
+      state.mesh.seamEdges = new Set();
+      state.mesh.isUnseamed = true;
+      state.layoutName = 'Unseamed (Ready)';
+      state.dist = { overall: 0, perTri: Array.from({ length: state.mesh.triangles.length }, () => ({ cls: -0.2, stretch: 0 })), good: 0, mod: 0, sev: 0, comp: 0, flipped: 0 };
+      syncAllUI(); uploadMeshBuffers(); uploadLineBuffers(); render2DUV();
+    } else {
+      applyLayoutAndUnwrap(true);
+    }
     if (typeof syncAssemblyUI === 'function') syncAssemblyUI();
   }
 
@@ -4155,7 +4492,7 @@
     let seamSet = state.mesh.seamEdges;
     if (regenerateSeams) { const gen = generateLayoutSeams(state.mesh, state.topo, state.maxPieces, state.layoutVariant); seamSet = gen.seams; state.layoutName = gen.name; }
     const oldUVSnapshot = (state.paint.hasStrokes && state.mesh.cornerUVs) ? new Float32Array(state.mesh.cornerUVs) : null;
-    const m = { ...state.mesh, cornerUVs: new Float32Array(state.mesh.cornerUVs.length), islandIDs: new Int32Array(state.mesh.triangles.length), seamEdges: new Set(seamSet) };
+    const m = { ...state.mesh, isUnseamed: false, cornerUVs: new Float32Array(state.mesh.cornerUVs.length), islandIDs: new Int32Array(state.mesh.triangles.length), seamEdges: new Set(seamSet) };
     const islands = extractIslands(m, state.topo, m.seamEdges);
     unwrapIslandsInto(m, islands, state.relaxPct, false, state.smartShapes);
     packIslands(m, islands, state.marginPct * 0.01, state.showDiagrams);
@@ -5044,7 +5381,18 @@
 
     const heatColors = ['rgba(46,204,113,0.44)', 'rgba(241,196,15,0.50)', 'rgba(231,76,60,0.58)', 'rgba(52,152,219,0.50)'];
     const showHeat = document.getElementById('ovHeat').checked, centers = new Map(), islandPart = new Map(), hiTri = state.sync ? state.sync.triIdx : -1;
+    const isUnseamed = Boolean(m.isUnseamed);
+    if (isUnseamed) {
+      uvCtx.fillStyle = '#94a3b8'; uvCtx.font = `700 ${Math.round(14*dpr)}px system-ui,sans-serif`; uvCtx.textAlign = 'center'; uvCtx.textBaseline = 'middle';
+      uvCtx.fillText('Model is unseamed (ready to shape!)', ox + sz*0.5, oy + sz*0.46);
+      uvCtx.font = `500 ${Math.round(11.5*dpr)}px system-ui,sans-serif`; uvCtx.fillStyle = '#64748b';
+      uvCtx.fillText('Click Auto-Wrap, Split Tool, or draw a seam to unwrap into 2D.', ox + sz*0.5, oy + sz*0.53);
+      uvCtx.strokeStyle = 'rgba(255,255,255,0.24)'; uvCtx.lineWidth = 1.2*dpr; uvCtx.strokeRect(ox, oy, sz, sz);
+      uvCtx.restore();
+      return;
+    }
     for (let ti = 0; ti < m.triangles.length; ti++) {
+      if (m.capFlags && m.capFlags[ti]) continue;
       const pid = m.partIDs ? m.partIDs[ti] : 0;
       const isFocused = (focusPid < 0 || pid === focusPid);
       const b=ti*6, x0=ox+m.cornerUVs[b]*sz, y0=oy+(1-m.cornerUVs[b+1])*sz, x1=ox+m.cornerUVs[b+2]*sz, y1=oy+(1-m.cornerUVs[b+3])*sz, x2=ox+m.cornerUVs[b+4]*sz, y2=oy+(1-m.cornerUVs[b+5])*sz;
@@ -5811,8 +6159,30 @@
   document.getElementById('btnTopSlice').onclick = toggleSlicePanel;
   document.getElementById('btnFocusSlice').onclick = toggleSlicePanel;
   document.getElementById('btnOpenSlice').onclick = openSlicePanel;
+  document.getElementById('btnOpenSplitStep2').onclick = openSlicePanel;
   document.getElementById('btnOpenSliceStep3').onclick = openSlicePanel;
   document.getElementById('btnSliceCancel').onclick = closeSlicePanel;
+
+  // Populate 8-Model Practice & Sculpt Library in Step 1
+  const modelLibEl = document.getElementById('modelLibraryGrid');
+  if (modelLibEl) {
+    for (const item of MODEL_LIBRARY) {
+      const btn = document.createElement('button');
+      btn.style.cssText = 'padding:5px 6px;font-size:10.5px;text-align:left;display:flex;align-items:center;gap:4px;';
+      btn.innerHTML = `<span style="font-size:13px;">${item.icon}</span><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${item.name}</span>`;
+      btn.title = item.desc;
+      btn.onclick = () => {
+        if (item.id === 'trex') { loadDefaultProject27(); showToast('Loaded HD T-Rex Dinosaur (unseamed)'); return; }
+        const builders = {
+          box: buildTrainingBox, house: buildCottageHouse, apple: buildOrganicApple,
+          vase: buildCeramicVase, mug: buildCoffeeMug, rocket: buildRetroRocket, bear: buildTeddyBear
+        };
+        const fn = builders[item.id];
+        if (fn) { loadAndSolveMesh(fn(), true, false, true); showToast(`Loaded ${item.name} (unseamed — split or Auto-Wrap!)`); }
+      };
+      modelLibEl.appendChild(btn);
+    }
+  }
 
   slSliceXEl.oninput = (e) => { state.slicePlane.worldX = +e.target.value; syncSlicePosControls(); };
   slSliceYEl.oninput = (e) => { state.slicePlane.worldY = +e.target.value; syncSlicePosControls(); };
@@ -7156,35 +7526,66 @@
       return;
     }
 
-    // Check if user grabbed one of the 3D Paper Sheet's 4 corner resize handles or center move handle!
+    // Check if user grabbed one of the 3D Split Plane's handles (4 corners, rotate tip, center, or anywhere on the sheet!)
     if (state.slicePlane.active && state.slicePlane._screenHandles && state.slicePlane._screenHandles.length) {
       const rect0 = canvas.getBoundingClientRect();
       const px0 = e.clientX - rect0.left, py0 = e.clientY - rect0.top;
-      const hitR = e.pointerType === 'touch' ? 32 : 20;
+      const hitR = e.pointerType === 'touch' ? 34 : 22;
       let bestH = null, bestD = hitR;
       for (const h of state.slicePlane._screenHandles) {
         const d = Math.hypot(px0 - h.x, py0 - h.y);
         if (d < bestD) { bestD = d; bestH = h; }
       }
-      if (bestH) {
-        const spNow = getActiveSlicePlane(state.mesh);
-        if (spNow) {
-          if (bestH.kind === 'corner') {
-            sliceHandleDrag = {
-              kind: 'corner', idx: bestH.idx,
-              anchor3D: [...spNow.corners[(bestH.idx + 2) % 4]],
-              pU: [...spNow.pU], pV: [...spNow.pV], normal: [...spNow.normal],
-              planePt: [...spNow.point], radius: spNow.radius
-            };
-          } else {
-            sliceHandleDrag = {
-              kind: 'center',
-              viewN: norm3(sub3(getCameraEye(), spNow.point)),
-              startPt: [...spNow.point]
-            };
+      const spNow = getActiveSlicePlane(state.mesh);
+      // If user tapped directly on the translucent sheet surface (not a handle), grab-to-move OR double-tap-to-rotate!
+      if (!bestH && spNow) {
+        const ray0 = getScreenRay(e.clientX, e.clientY);
+        if (ray0) {
+          const hitOnSheet = intersectRayPlane3D(ray0.orig, ray0.dir, spNow.point, spNow.normal);
+          if (hitOnSheet && pointInSheetBounds(hitOnSheet, spNow.point, { pU: spNow.pU, pV: spNow.pV, halfU: spNow.halfU, halfV: spNow.halfV })) {
+            const tapNow = performance.now();
+            if (state.slicePlane._lastSheetTap && (tapNow - state.slicePlane._lastSheetTap) < 360) {
+              state.slicePlane._lastSheetTap = 0;
+              state.slicePlane._presetCycle = ((state.slicePlane._presetCycle || 0) + 1) % 4;
+              const presets = [[0,0,0], [0,0,90], [0,90,0], [35,45,0]];
+              const [py, pp, pr] = presets[state.slicePlane._presetCycle];
+              state.slicePlane.yawDeg = py; state.slicePlane.pitchDeg = pp; state.slicePlane.rollDeg = pr;
+              syncSlicePosControls();
+              showToast('Rotated Split Plane (drag ↻ handle for any 3D angle!)');
+              return;
+            }
+            state.slicePlane._lastSheetTap = tapNow;
+            bestH = { kind: 'sheetBody', hitOffset: sub3(spNow.point, hitOnSheet) };
           }
-          return;
         }
+      }
+      if (bestH && spNow) {
+        if (bestH.kind === 'corner') {
+          sliceHandleDrag = {
+            kind: 'corner', idx: bestH.idx,
+            anchor3D: [...spNow.corners[(bestH.idx + 2) % 4]],
+            pU: [...spNow.pU], pV: [...spNow.pV], normal: [...spNow.normal],
+            planePt: [...spNow.point], radius: spNow.radius
+          };
+        } else if (bestH.kind === 'rotate') {
+          sliceHandleDrag = {
+            kind: 'rotate',
+            startX: e.clientX, startY: e.clientY,
+            startYaw: state.slicePlane.yawDeg || 0,
+            startPitch: state.slicePlane.pitchDeg || 0,
+            startRoll: state.slicePlane.rollDeg || 0,
+            centerPt: [...spNow.point],
+            viewN: norm3(sub3(getCameraEye(), spNow.point))
+          };
+        } else {
+          sliceHandleDrag = {
+            kind: 'center',
+            viewN: norm3(sub3(getCameraEye(), spNow.point)),
+            startPt: [...spNow.point],
+            grabOffset: bestH.hitOffset || [0, 0, 0]
+          };
+        }
+        return;
       }
     }
     if (isRotatingMode()) return;
@@ -7284,12 +7685,18 @@
             state.slicePlane.sizeV = Math.max(0.08, Math.min(2.5, (Math.abs(clampedV) * 0.5) / sliceHandleDrag.radius));
             syncSlicePosControls();
           }
+        } else if (sliceHandleDrag.kind === 'rotate') {
+          const dx = e.clientX - sliceHandleDrag.startX, dy = e.clientY - sliceHandleDrag.startY;
+          state.slicePlane.yawDeg = Math.max(-180, Math.min(180, Math.round(sliceHandleDrag.startYaw + dx * 0.75)));
+          state.slicePlane.pitchDeg = Math.max(-90, Math.min(90, Math.round(sliceHandleDrag.startPitch + dy * 0.55)));
+          syncSlicePosControls();
         } else if (sliceHandleDrag.kind === 'center') {
           const hit3D = intersectRayPlane3D(ray.orig, ray.dir, sliceHandleDrag.startPt, sliceHandleDrag.viewN);
           if (hit3D) {
-            state.slicePlane.worldX = hit3D[0];
-            state.slicePlane.worldY = hit3D[1];
-            state.slicePlane.worldZ = hit3D[2];
+            const off = sliceHandleDrag.grabOffset || [0, 0, 0];
+            state.slicePlane.worldX = hit3D[0] + off[0];
+            state.slicePlane.worldY = hit3D[1] + off[1];
+            state.slicePlane.worldZ = hit3D[2] + off[2];
             syncSlicePosControls();
           }
         }
@@ -7776,6 +8183,26 @@
                 lctx.font = '700 12px system-ui,sans-serif';
                 lctx.textAlign = 'center'; lctx.textBaseline = 'middle';
                 lctx.fillText('✥', ctrPt[0], ctrPt[1] + 0.5);
+                lctx.restore();
+              }
+              // Draw Rotate-Angle Handle (↻) at tip of the sheet normal arrow!
+              const arrowLen = Math.max(0.28, Math.min(spNow.halfU, spNow.halfV) * 0.58);
+              const rotTip3D = add3(spNow.point, scale3(spNow.normal, arrowLen));
+              const rotPt = projPt(rotTip3D);
+              if (rotPt) {
+                const activeR = sliceHandleDrag && sliceHandleDrag.kind === 'rotate';
+                state.slicePlane._screenHandles.push({ kind: 'rotate', idx: -2, x: rotPt[0], y: rotPt[1] });
+                lctx.save();
+                lctx.fillStyle = activeR ? '#fde047' : '#f59e0b';
+                lctx.strokeStyle = '#0f172a';
+                lctx.lineWidth = 2;
+                lctx.beginPath();
+                lctx.arc(rotPt[0], rotPt[1], activeR ? 13 : 11, 0, Math.PI * 2);
+                lctx.fill(); lctx.stroke();
+                lctx.fillStyle = '#0f172a';
+                lctx.font = '800 13px system-ui,sans-serif';
+                lctx.textAlign = 'center'; lctx.textBaseline = 'middle';
+                lctx.fillText('↻', rotPt[0], rotPt[1] + 0.5);
                 lctx.restore();
               }
             }
