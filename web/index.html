@@ -100,10 +100,36 @@
   }
   .explain-box b { color: var(--accent); display: block; margin-bottom: 2px; }
 
-  .viewports { flex: 1; display: flex; gap: 8px; min-width: 0; min-height: 0; }
-  .vp-box { flex: 1; position: relative; overflow: hidden; border-radius: 12px; border: 1px solid var(--border); background: #14171c; min-width: 0; }
-  .vp-box.uv-box { flex: 0 0 42%; max-width: 470px; background: #181c23; }
+  .viewports { flex: 1; display: flex; gap: 0; min-width: 0; min-height: 0; position: relative; }
+  .vp-box { flex: 1 1 56%; position: relative; overflow: hidden; border-radius: 12px; border: 1px solid var(--border); background: #14171c; min-width: 140px; }
+  .vp-box.uv-box { flex: 0 0 44%; max-width: none; background: #181c23; min-width: 140px; }
   .vp-box.hidden { display: none; }
+  .vp-resizer {
+    flex: 0 0 12px; cursor: col-resize; display: flex; align-items: center; justify-content: center;
+    touch-action: none; user-select: none; position: relative; z-index: 8;
+  }
+  .vp-resizer::before {
+    content: ''; width: 4px; height: 44px; border-radius: 999px;
+    background: rgba(148,163,184,0.45); transition: background 0.15s, height 0.15s;
+  }
+  .vp-resizer:hover::before, .vp-resizer.dragging::before { background: var(--accent); height: 68px; }
+  .vp-resizer.hidden { display: none; }
+  .ico-btn { display: inline-flex; align-items: center; gap: 4px; padding: 5px 8px; font-size: 11.5px; }
+  .ico-btn .ico { font-size: 13px; line-height: 1; }
+  #partFocusBar {
+    display: none; position: absolute; top: 38px; left: 10px; z-index: 6;
+    max-width: calc(100% - 20px); padding: 4px 6px; gap: 4px; align-items: center; flex-wrap: wrap;
+    background: rgba(15,23,42,0.88); border: 1px solid rgba(56,189,248,0.4); border-radius: 999px;
+    font-size: 11px; box-shadow: 0 4px 16px rgba(0,0,0,0.4);
+  }
+  #partFocusBar.visible { display: flex; }
+  #partFocusBar button { padding: 3px 8px; border-radius: 999px; font-size: 10.5px; }
+  .slice-list { display: flex; flex-direction: column; gap: 4px; max-height: 120px; overflow-y: auto; }
+  .slice-item {
+    display: flex; align-items: center; justify-content: space-between; gap: 5px;
+    padding: 4px 6px; border-radius: 7px; background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.08);
+    font-size: 10.5px;
+  }
   .vp-label {
     position: absolute; top: 8px; left: 10px; z-index: 4; pointer-events: none;
     font-size: 11px; font-weight: 700; color: #e2e8f0;
@@ -156,7 +182,6 @@
   .status-toast.show { opacity: 1; }
   .dock.collapsed { display: none !important; }
   .app.focus-mode .topbar, .app.focus-mode .wizard-bar, .app.focus-mode .dock { display: none !important; }
-  .app.focus-mode .vp-box.uv-box { flex: 1 1 50%; max-width: none; }
   .app.focus-mode { padding: 4px; gap: 4px; }
   #focusBar {
     display: none; position: fixed; top: 8px; left: 50%; transform: translateX(-50%);
@@ -168,7 +193,6 @@
   @media (max-width: 980px) {
     .dock { width: 188px; padding: 7px; }
     .dock.inspector { width: 178px; }
-    .vp-box.uv-box { flex: 0 0 42%; max-width: none; }
   }
 </style>
 </head>
@@ -176,28 +200,30 @@
 <div class="app">
   <div class="panel topbar">
     <span class="brand">QuadWrap</span>
-    <span id="meshInfo" class="badge">Dinosaur</span>
+    <span id="meshInfo" class="badge">Project 27</span>
     <span id="foldBadge" class="badge ok">0 Foldovers ✓</span>
-    <span id="seamPauseBadge" class="badge pause" style="display:none;">Seam Paused — Rotating (Release Space)</span>
-    <span id="lockBadge" class="badge">UVs Unlocked</span>
+    <span id="seamPauseBadge" class="badge pause" style="display:none;">Seam Paused — Rotating</span>
+    <span id="lockBadge" class="badge">Unlocked</span>
     <div class="spacer"></div>
-    <button id="btnFocusCanvas" class="indigo" data-help="Hides toolbars &amp; panels so 100% of your iPad screen is dedicated to the 3D + 2D models for easy painting!">⛶ Full 2D+3D</button>
-    <button id="btnToggleLeftDock" class="active" data-help="Collapse or expand the left Tools &amp; Steps panel to gain screen space.">Tools</button>
-    <button id="btnToggleInspector" class="active" data-help="Collapse or expand the right Wrap Quality &amp; Display panel to gain screen space.">Wrap Quality</button>
-    <button id="btnRefGuide" class="primary" data-help="Opens a large Map &amp; Seam Guide showing the 2D map, which seams connect (A↔A), and big 3D diagrams — with PNG export!">Map &amp; Seam Guide</button>
-    <button id="btnToggleUV" class="active" data-help="Show or hide the flat 2D UV sheet beside the 3D model.">2D UV View</button>
-    <button id="btnUndo" data-help="Undo your last seam cut, seam slide, or smooth brush stroke.">Undo</button>
-    <button id="btnGuide" data-help="Open plain-English answers to common UV questions.">? FAQ</button>
+    <button id="btnTopSlice" class="ico-btn primary" title="3D Paper-Plane Slicer (Slice, Heal &amp; Separate)" data-help="Open the semi-transparent 3D Paper Sheet Slicer to bisect, heal, and separate parts!"><span class="ico">✂️</span>Slice</button>
+    <button id="btnFocusCanvas" class="ico-btn indigo" title="Full 2D+3D Screen" data-help="Hides toolbars &amp; panels so 100% of your iPad screen is dedicated to the 3D + 2D models!"><span class="ico">⛶</span>Full</button>
+    <button id="btnToggleLeftDock" class="ico-btn active" title="Show/Hide Left Tools Panel" data-help="Collapse or expand the left Tools &amp; Steps panel."><span class="ico">🧰</span></button>
+    <button id="btnToggleInspector" class="ico-btn active" title="Show/Hide Wrap Quality Panel" data-help="Collapse or expand the right Wrap Quality &amp; Display panel."><span class="ico">📊</span></button>
+    <button id="btnRefGuide" class="ico-btn" title="Map &amp; Seam Reference Guide" data-help="Opens a large Map &amp; Seam Guide with PNG export!"><span class="ico">🗺️</span></button>
+    <button id="btnToggleUV" class="ico-btn active" title="Toggle 2D Skin View" data-help="Show or hide the flat 2D UV sheet beside the 3D model."><span class="ico">📐</span>2D</button>
+    <button id="btnUndo" class="ico-btn" title="Undo" data-help="Undo your last seam cut, seam slide, or smooth stroke."><span class="ico">↩</span></button>
+    <button id="btnGuide" class="ico-btn" title="FAQ / Help" data-help="Open plain-English answers to common UV questions."><span class="ico">❓</span></button>
   </div>
 
   <div id="focusBar">
-    <button id="btnExitFocus" class="primary" style="padding:4px 10px;border-radius:999px;font-size:11px;">✕ Exit Full</button>
-    <button id="btnFocusPaint" style="padding:4px 9px;border-radius:999px;font-size:11px;">Paint</button>
-    <button id="btnFocusErase" style="padding:4px 9px;border-radius:999px;font-size:11px;">Erase</button>
-    <button id="btnFocusFill" style="padding:4px 9px;border-radius:999px;font-size:11px;">Fill</button>
-    <button id="btnFocusPick" style="padding:4px 9px;border-radius:999px;font-size:11px;">Pick</button>
-    <button id="btnFocusOrbit" style="padding:4px 9px;border-radius:999px;font-size:11px;">Orbit</button>
-    <button id="btnFocusPaintOpts" class="indigo" style="padding:4px 9px;border-radius:999px;font-size:11px;">🎨 Options ▾</button>
+    <button id="btnExitFocus" class="primary" style="padding:4px 10px;border-radius:999px;font-size:11px;">✕ Exit</button>
+    <button id="btnFocusSlice" style="padding:4px 9px;border-radius:999px;font-size:11px;" title="Paper Slicer">✂️</button>
+    <button id="btnFocusPaint" style="padding:4px 9px;border-radius:999px;font-size:11px;" title="Paint">🖌️</button>
+    <button id="btnFocusErase" style="padding:4px 9px;border-radius:999px;font-size:11px;" title="Erase">🧽</button>
+    <button id="btnFocusFill" style="padding:4px 9px;border-radius:999px;font-size:11px;" title="Fill">🪣</button>
+    <button id="btnFocusPick" style="padding:4px 9px;border-radius:999px;font-size:11px;" title="Eyedropper">💉</button>
+    <button id="btnFocusOrbit" style="padding:4px 9px;border-radius:999px;font-size:11px;" title="Orbit">🔄</button>
+    <button id="btnFocusPaintOpts" class="indigo" style="padding:4px 9px;border-radius:999px;font-size:11px;">🎨 ▾</button>
   </div>
 
   <div class="wizard-bar">
@@ -316,39 +342,75 @@
       </div>
     </div>
 
-    <div class="viewports">
-      <div class="vp-box">
-        <div class="vp-label">3D Model + Stretch Colors</div>
+    <div class="viewports" id="viewportsSplit">
+      <div class="vp-box" id="vp3dPanel">
+        <div class="vp-label">3D Model</div>
         <div class="vp-sync" id="sync3dBadge">Face #0</div>
+        <div id="partFocusBar"></div>
         <canvas id="glCanvas" class="vp-canvas"></canvas>
         <canvas id="lassoCanvas" class="vp-canvas" style="position:absolute;inset:0;pointer-events:none;z-index:3;"></canvas>
-        <div id="slicePanel" class="panel" style="display:none;position:absolute;top:40px;right:10px;width:254px;padding:9px;z-index:6;flex-direction:column;gap:6px;background:rgba(15,23,42,0.92);">
-          <div style="display:flex;justify-content:space-between;align-items:center;">
-            <span class="sec-title">Floor / Stand Cut (Unbounded)</span>
+        <div id="slicePanel" class="panel" style="display:none;position:absolute;top:40px;right:10px;width:272px;max-height:calc(100% - 102px);overflow-y:auto;padding:9px;z-index:11;flex-direction:column;gap:6px;background:rgba(15,23,42,0.95);border-color:rgba(45,212,191,0.45);box-shadow:0 12px 28px rgba(0,0,0,0.55);">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:4px;">
+            <span class="sec-title">✂️ 3D Paper Slicer</span>
+            <span id="sliceHitBadge" class="badge" style="font-size:10px;padding:1px 6px;">Ready</span>
             <button id="btnSliceCancel" style="padding:2px 7px;font-size:11px;">&times;</button>
           </div>
+          <div class="row-btns" style="gap:3px;">
+            <button id="btnSlicePresetH" title="Horizontal sheet" style="font-size:10.5px;padding:4px 4px;">═ Horiz</button>
+            <button id="btnSlicePresetVX" title="Vertical Left/Right sheet" style="font-size:10.5px;padding:4px 4px;">║ Vert X</button>
+            <button id="btnSlicePresetVZ" title="Vertical Front/Back sheet" style="font-size:10.5px;padding:4px 4px;">┆ Vert Z</button>
+            <button id="btnSlicePresetD" title="45° Diagonal sheet" style="font-size:10.5px;padding:4px 4px;">╱ 45&deg;</button>
+          </div>
           <div class="slider-row">
-            <div class="slider-head"><span>Cut Height (Y)</span><input id="inpSliceY" type="number" step="0.05" value="-0.65" style="width:74px;background:rgba(255,255,255,0.08);color:var(--text);border:1px solid var(--border);border-radius:6px;padding:2px 5px;font-size:11px;text-align:right;" /></div>
-            <input id="slSliceY" type="range" min="-4" max="4" step="0.01" value="-0.65" />
+            <div class="slider-head"><span>Position Y (Height)</span><input id="inpSliceY" type="number" step="0.05" value="0" style="width:68px;padding:2px 5px;font-size:11px;text-align:right;" /></div>
+            <input id="slSliceY" type="range" min="-4" max="4" step="0.01" value="0" />
+          </div>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;">
+            <div class="slider-row">
+              <div class="slider-head"><span>Pos X</span><span id="lblSliceX">0.00</span></div>
+              <input id="slSliceX" type="range" min="-4" max="4" step="0.01" value="0" />
+            </div>
+            <div class="slider-row">
+              <div class="slider-head"><span>Pos Z</span><span id="lblSliceZ">0.00</span></div>
+              <input id="slSliceZ" type="range" min="-4" max="4" step="0.01" value="0" />
+            </div>
+          </div>
+          <div class="row-btns" style="gap:3px;">
+            <button id="btnSliceDownBig" title="Move along normal -0.5">-0.5</button>
+            <button id="btnSliceDownSm">-0.05</button>
+            <button id="btnSliceBot" title="Center sheet on model">Center</button>
+            <button id="btnSliceUpSm">+0.05</button>
+            <button id="btnSliceUpBig" title="Move along normal +0.5">+0.5</button>
+          </div>
+          <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:5px;">
+            <div class="slider-row">
+              <div class="slider-head"><span>Yaw</span><span id="lblSliceYaw">0&deg;</span></div>
+              <input id="slSliceYaw" type="range" min="-180" max="180" step="1" value="0" />
+            </div>
+            <div class="slider-row">
+              <div class="slider-head"><span>Pitch</span><span id="lblSlicePitch">0&deg;</span></div>
+              <input id="slSlicePitch" type="range" min="-90" max="90" step="1" value="0" />
+            </div>
+            <div class="slider-row">
+              <div class="slider-head"><span>Roll</span><span id="lblSliceRoll">0&deg;</span></div>
+              <input id="slSliceRoll" type="range" min="-90" max="90" step="1" value="0" />
+            </div>
+          </div>
+          <label class="toggle" style="font-size:11px;padding:3px 6px;border-radius:7px;background:rgba(45,212,191,0.1);border:1px solid rgba(45,212,191,0.3);" data-help="Snaps the cut line onto existing vertices/nodes and hugs natural bends/creases (e.g. where a leg meets a body)!">
+            <span>Auto Node / Bend Snap</span>
+            <input type="checkbox" id="chkSliceCreaseSnap" checked />
+          </label>
+          <div class="row-btns" style="gap:4px;">
+            <button id="btnSliceSplit" class="primary" style="flex:2;" data-help="Slices the model along the sheet, heals both ends watertightly, and separates the 2 parts!">✂️ Slice &amp; Separate</button>
+            <button id="btnSliceFlip" title="Flip normal direction" style="flex:0.8;">⇄ Flip</button>
           </div>
           <div class="row-btns" style="gap:4px;">
-            <button id="btnSliceDownBig" title="Move floor infinitely downward">-0.5</button>
-            <button id="btnSliceDownSm">-0.05</button>
-            <button id="btnSliceBot" title="Snap to model bottom">Base</button>
-            <button id="btnSliceUpSm">+0.05</button>
-            <button id="btnSliceUpBig" title="Move floor infinitely upward">+0.5</button>
+            <button id="btnSliceApply" class="fix" style="font-size:10.5px;" data-help="Trims off one side cleanly (Floor / Stand cut).">Floor Cut (1 Side)</button>
+            <button id="btnSliceRebuild" style="font-size:10.5px;" data-help="Animates all sliced parts smoothly back together into the whole model!">🔄 Rebuild All</button>
           </div>
-          <div class="slider-row">
-            <div class="slider-head"><span>Tilt Roll</span><span id="lblSliceRoll">0&deg;</span></div>
-            <input id="slSliceRoll" type="range" min="-45" max="45" step="1" value="0" />
-          </div>
-          <div class="slider-row">
-            <div class="slider-head"><span>Tilt Pitch</span><span id="lblSlicePitch">0&deg;</span></div>
-            <input id="slSlicePitch" type="range" min="-45" max="45" step="1" value="0" />
-          </div>
-          <div class="row-btns">
-            <button id="btnSliceFlip">Flip Side</button>
-            <button id="btnSliceApply" class="fix">Slice &amp; Cap Flat</button>
+          <div id="sliceHistoryWrap" style="display:none;border-top:1px solid var(--border);padding-top:5px;">
+            <div class="sec-title" style="margin-bottom:4px;">Active Slices (Undo Any)</div>
+            <div id="sliceHistoryList" class="slice-list"></div>
           </div>
         </div>
         <button id="btnPaintOptsToggle" style="display:none;position:absolute;top:8px;left:162px;z-index:7;padding:4px 10px;border-radius:8px;font-size:11px;font-weight:700;background:rgba(14,116,144,0.92);border:1px solid rgba(56,189,248,0.55);color:#fff;">🎨 Paint Options ▾</button>
@@ -441,18 +503,20 @@
           <button id="btnNodeCancel" style="padding:4px 7px;border-radius:999px;font-size:10.5px;">&times;</button>
         </div>
         <div class="vp-morph-bar">
-          <button id="btnAnimUnwrap" class="primary" style="padding:4px 9px;" data-help="Smoothly animates the 3D dinosaur peeling open into the flat 2D UV map (and wrapping back)!">&#9654; Animate Unwrap</button>
-          <span style="color:var(--muted);">Wrap</span>
-          <input id="slMorph" type="range" min="0" max="100" step="1" value="0" style="flex:1;" data-help="Drag manually between 0% (3D Model) and 100% (Flat 2D Unwrap)." />
+          <button id="btnAnimUnwrap" class="primary" style="padding:4px 9px;" data-help="3-stage animation: Whole 3D → Separate Slices → Flatten 2D Skin!">&#9654; Unwrap</button>
+          <span id="lblMorphStage" style="color:var(--muted);font-size:10.5px;white-space:nowrap;">Whole 3D</span>
+          <input id="slMorph" type="range" min="0" max="100" step="1" value="0" style="flex:1;" data-help="Drag manually: 0% Whole 3D → 35% Slices Separate → 100% Flat 2D Skin." />
           <span id="lblMorph" style="min-width:34px;text-align:right;font-weight:700;color:var(--accent);">0%</span>
         </div>
       </div>
 
+      <div id="vpResizer" class="vp-resizer" title="Drag left/right to resize 3D &amp; 2D views (double-tap to reset 50/50)"></div>
+
       <div class="vp-box uv-box" id="uvPanel">
-        <div class="vp-label">2D Flat Unwrap (Procreate Sheet)</div>
+        <div class="vp-label">2D Flat Unwrap (Skin)</div>
         <div class="vp-sync" id="sync2dBadge">Piece #1</div>
         <canvas id="uvCanvas" class="vp-canvas"></canvas>
-        <div class="vp-sub">Hover/click to highlight on 3D • Drag UV points gently (foldovers blocked!)</div>
+        <div class="vp-sub">Tap to highlight on 3D • Drag divider ◀▶ to resize 3D/2D</div>
       </div>
     </div>
 
@@ -478,6 +542,7 @@
       <label class="toggle" data-help="Orange lines showing where the 3D skin cuts open."><span>Seam Cuts (Orange)</span><input type="checkbox" id="ovSeams" checked /></label>
       <label class="toggle" data-help="Shows the polygon mesh lines."><span>Mesh Grid</span><input type="checkbox" id="ovWire" /></label>
       <label class="toggle" data-help="Shows your painted/test texture on the 3D model and 2D sheet."><span>Painted Texture</span><input type="checkbox" id="ovTex" /></label>
+      <label class="toggle" data-help="Toggle part numbers (P1, P2) and island labels across 3D, 2D, and Export."><span>Part &amp; Piece Labels</span><input type="checkbox" id="ovLabels" checked /></label>
       <label class="toggle" data-help="Color-codes matching seams and labels pairs (A↔A, B↔B) right inside the 2D UV map so you know which edge connects to which."><span>Seam Match Letters (A&harr;A)</span><input type="checkbox" id="ovSeamLinks" checked /></label>
       <label class="toggle" data-help="Shows smooth topographic contour rings and hillshading on raised 2.5D peaks inside the 2D sheet."><span>2.5D Peak Contours</span><input type="checkbox" id="ovPeakContours" checked /></label>
       <label class="toggle" data-help="Checks for blurry areas or color mismatches across seams before export."><span>Validate Paint</span><input type="checkbox" id="ovVal" /></label>
@@ -552,6 +617,7 @@
     <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
       <h3 style="margin:0;">2D Map, Big 3D Diagrams &amp; Seam Stitch Guide</h3>
       <div class="spacer"></div>
+      <label class="toggle" style="gap:6px;"><span>Labels</span><input type="checkbox" id="refShowLabels" checked /></label>
       <label class="toggle" style="gap:6px;"><span>Stitch Arcs</span><input type="checkbox" id="refShowArcs" checked /></label>
       <div id="refBgBtns" class="row-btns" style="width:auto;">
         <button data-bg="dark" class="active">Dark</button>
@@ -657,7 +723,7 @@
 (() => {
   'use strict';
   if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
-    navigator.serviceWorker.register('./sw.js?v=5').then((reg) => reg.update()).catch(() => {});
+    navigator.serviceWorker.register('./sw.js?v=6').then((reg) => reg.update()).catch(() => {});
     let swRefreshed = false;
     navigator.serviceWorker.addEventListener('controllerchange', () => {
       if (!swRefreshed) { swRefreshed = true; location.reload(); }
@@ -1293,6 +1359,305 @@
 
     const baseName = mesh.name.replace(/_sliced$/, '');
     return createMesh(`${baseName}_sliced`, newPos, newTris, []);
+  }
+
+  // ===== Interactive 3D Paper-Plane Slicer (Dual-Side Heal + Auto Node/Crease Snap) =====
+  function getMeshBounds(mesh) {
+    if (mesh._bounds) return mesh._bounds;
+    const lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity];
+    for (const p of mesh.positions) for (let k = 0; k < 3; k++) { lo[k] = Math.min(lo[k], p[k]); hi[k] = Math.max(hi[k], p[k]); }
+    const center = [(lo[0]+hi[0])*0.5, (lo[1]+hi[1])*0.5, (lo[2]+hi[2])*0.5];
+    const radius = Math.max(1e-4, 0.5 * len3(sub3(hi, lo)));
+    mesh._bounds = { lo, hi, center, radius };
+    return mesh._bounds;
+  }
+
+  function capOpenBoundaryEdges(positions, triangles, boundaryEdges, normalHint) {
+    if (!boundaryEdges.length) return;
+    const nextCap = new Map(), usedEdge = new Set();
+    for (const [u, v] of boundaryEdges) {
+      if (!nextCap.has(u)) nextCap.set(u, []);
+      nextCap.get(u).push(v);
+    }
+    for (const [startU, vs] of nextCap.entries()) {
+      for (const firstV of vs) {
+        if (usedEdge.has(`${startU}:${firstV}`)) continue;
+        const loop = [startU]; let u = startU, v = firstV;
+        while (true) {
+          usedEdge.add(`${u}:${v}`);
+          if (v === startU) break;
+          loop.push(v);
+          const nxt = (nextCap.get(v) || []).find((w) => !usedEdge.has(`${v}:${w}`));
+          if (nxt === undefined || loop.length > boundaryEdges.length + 2) break;
+          u = v; v = nxt;
+        }
+        if (loop.length < 3) continue;
+        // Newell normal for non-planar crease-snapped loops
+        let nLoop = [0, 0, 0], ctr = [0, 0, 0];
+        for (let i = 0; i < loop.length; i++) {
+          const p0 = positions[loop[i]], p1 = positions[loop[(i + 1) % loop.length]];
+          ctr = add3(ctr, p0);
+          nLoop[0] += (p0[1] - p1[1]) * (p0[2] + p1[2]);
+          nLoop[1] += (p0[2] - p1[2]) * (p0[0] + p1[0]);
+          nLoop[2] += (p0[0] - p1[0]) * (p0[1] + p1[1]);
+        }
+        ctr = scale3(ctr, 1 / loop.length);
+        let nP = len3(nLoop) > 1e-7 ? norm3(nLoop) : norm3(normalHint);
+        if (dot3(nP, normalHint) < 0) nP = scale3(nP, -1);
+        const ref = Math.abs(nP[1]) < 0.9 ? [0, 1, 0] : [1, 0, 0];
+        const pU = norm3(cross3(ref, nP)), pV = norm3(cross3(nP, pU));
+        const pts2D = loop.map((vi) => {
+          const dp = sub3(positions[vi], ctr);
+          return [dot3(dp, pU), dot3(dp, pV)];
+        });
+        let area2D = 0;
+        for (let i = 0; i < pts2D.length; i++) {
+          const a = pts2D[i], b = pts2D[(i + 1) % pts2D.length];
+          area2D += a[0] * b[1] - b[0] * a[1];
+        }
+        const tris2D = triangulatePolygon2D(pts2D);
+        if (tris2D && tris2D.length) {
+          for (const [t0, t1, t2] of tris2D) {
+            const va = loop[t0], vb = loop[t1], vc = loop[t2];
+            triangles.push(area2D < 0 ? [va, vc, vb] : [va, vb, vc]);
+          }
+        } else {
+          const ctrIdx = positions.length; positions.push(ctr);
+          for (let i = 0; i < loop.length; i++) {
+            const va = loop[i], vb = loop[(i + 1) % loop.length];
+            triangles.push([va, vb, ctrIdx]);
+          }
+        }
+      }
+    }
+  }
+
+  function computePlaneCutPreview(mesh, planePoint, planeNormal, options = {}) {
+    if (!mesh || !mesh.triangles.length) return { segments: [], cutEdges: [], triSide: null, mode: 'plane', hitCount: 0 };
+    const nP = norm3(planeNormal);
+    const snapToCrease = Boolean(options.snapToCrease);
+    const partFilter = (options.partFilter !== undefined && options.partFilter !== null && options.partFilter >= 0) ? options.partFilter : -1;
+    const partIDs = mesh.partIDs;
+    const d = mesh.positions.map((p) => dot3(sub3(p, planePoint), nP));
+
+    if (!snapToCrease) {
+      const segments = [];
+      for (let ti = 0; ti < mesh.triangles.length; ti++) {
+        if (partFilter >= 0 && partIDs && partIDs[ti] !== partFilter) continue;
+        const [i0, i1, i2] = mesh.triangles[ti];
+        const verts = [i0, i1, i2];
+        const pts = [];
+        for (let k = 0; k < 3; k++) {
+          const a = verts[k], b = verts[(k + 1) % 3];
+          const da = d[a], db = d[b];
+          if ((da >= 0 && db < 0) || (da < 0 && db >= 0)) {
+            const t = da / (da - db);
+            pts.push(add3(mesh.positions[a], scale3(sub3(mesh.positions[b], mesh.positions[a]), t)));
+          }
+        }
+        if (pts.length >= 2) segments.push([pts[0], pts[1]]);
+      }
+      return { segments, cutEdges: [], triSide: null, mode: 'plane', hitCount: segments.length };
+    }
+
+    // Auto Node / Crease-Fold Snap: snap cut line to existing mesh vertices/edges and hug high-dihedral bends
+    const vc = mesh.positions.length, tc = mesh.triangles.length;
+    const triNorms = new Array(tc);
+    const edgeTris = new Map();
+    const adj = Array.from({ length: vc }, () => new Set());
+    let edgeLenSum = 0, edgeLenCnt = 0;
+
+    for (let ti = 0; ti < tc; ti++) {
+      const [a, b, c] = mesh.triangles[ti];
+      const cr = cross3(sub3(mesh.positions[b], mesh.positions[a]), sub3(mesh.positions[c], mesh.positions[a]));
+      triNorms[ti] = len3(cr) > 1e-8 ? norm3(cr) : [0, 1, 0];
+      if (partFilter >= 0 && partIDs && partIDs[ti] !== partFilter) continue;
+      for (const [u, v] of [[a, b], [b, c], [c, a]]) {
+        adj[u].add(v); adj[v].add(u);
+        const ek = edgeKey(u, v);
+        if (!edgeTris.has(ek)) {
+          edgeTris.set(ek, [ti]);
+          edgeLenSum += len3(sub3(mesh.positions[v], mesh.positions[u]));
+          edgeLenCnt++;
+        } else {
+          edgeTris.get(ek).push(ti);
+        }
+      }
+    }
+    const avgEdge = edgeLenCnt ? (edgeLenSum / edgeLenCnt) : 0.05;
+    const bounds = getMeshBounds(mesh);
+    const band = Math.max(avgEdge * 3.2, bounds.radius * 0.14);
+
+    // Compute dihedral bend score per edge (0 = flat, 1..2 = sharp fold/crease like limb-to-body junction)
+    const edgeBend = new Map();
+    for (const [ek, ts] of edgeTris.entries()) {
+      if (ts.length === 2) {
+        const bend = Math.max(0, 1.0 - dot3(triNorms[ts[0]], triNorms[ts[1]]));
+        edgeBend.set(ek, bend);
+      } else {
+        edgeBend.set(ek, 0.25);
+      }
+    }
+
+    const side = new Int8Array(vc);
+    for (let vi = 0; vi < vc; vi++) side[vi] = d[vi] >= 0 ? 1 : -1;
+
+    // Crease-weighted boundary relaxation within band around the 2D paper plane
+    const edgeCutCost = (u, v) => {
+      const bend = edgeBend.get(edgeKey(u, v)) || 0;
+      const midDist = Math.abs(0.5 * (d[u] + d[v]));
+      return (1.0 / (1.0 + 7.5 * bend)) * (1.0 + 1.6 * (midDist / Math.max(1e-5, band)));
+    };
+    for (let iter = 0; iter < 5; iter++) {
+      for (let vi = 0; vi < vc; vi++) {
+        if (Math.abs(d[vi]) > band || adj[vi].size < 2) continue;
+        let costPos = 0, costNeg = 0, hasPosNb = false, hasNegNb = false;
+        for (const nb of adj[vi]) {
+          const c = edgeCutCost(vi, nb);
+          if (side[nb] > 0) { hasPosNb = true; costNeg += c; }
+          else { hasNegNb = true; costPos += c; }
+        }
+        if (!hasPosNb || !hasNegNb) continue; // only relax vertices on the active cut front
+        const planeBias = (d[vi] / Math.max(1e-5, band)) * 0.35;
+        side[vi] = (costPos - planeBias) <= (costNeg + planeBias) ? 1 : -1;
+      }
+    }
+
+    // Assign each triangle to majority vertex side so the cut follows 100% existing mesh edges/nodes
+    const triSide = new Int8Array(tc);
+    for (let ti = 0; ti < tc; ti++) {
+      if (partFilter >= 0 && partIDs && partIDs[ti] !== partFilter) { triSide[ti] = 0; continue; }
+      const [a, b, c] = mesh.triangles[ti];
+      const sum = side[a] + side[b] + side[c];
+      triSide[ti] = sum > 0 ? 1 : (sum < 0 ? -1 : ((d[a] + d[b] + d[c]) >= 0 ? 1 : -1));
+    }
+    // Smooth out isolated single-triangle teeth along the cut
+    for (let pass = 0; pass < 2; pass++) {
+      for (let ti = 0; ti < tc; ti++) {
+        const s = triSide[ti]; if (!s) continue;
+        const [a, b, c] = mesh.triangles[ti];
+        let sameN = 0, oppN = 0;
+        for (const [u, v] of [[a, b], [b, c], [c, a]]) {
+          const ts = edgeTris.get(edgeKey(u, v));
+          if (!ts || ts.length !== 2) continue;
+          const other = ts[0] === ti ? ts[1] : ts[0];
+          if (triSide[other] === s) sameN++;
+          else if (triSide[other] === -s) oppN++;
+        }
+        if (oppN >= 2 && sameN <= 1) triSide[ti] = -s;
+      }
+    }
+
+    const cutEdges = [], segments = [];
+    for (const [ek, ts] of edgeTris.entries()) {
+      if (ts.length === 2 && triSide[ts[0]] !== 0 && triSide[ts[1]] !== 0 && triSide[ts[0]] !== triSide[ts[1]]) {
+        const [u, v] = parseEdge(ek);
+        cutEdges.push(ek);
+        segments.push([mesh.positions[u], mesh.positions[v]]);
+      }
+    }
+    return { segments, cutEdges, triSide, mode: 'crease', hitCount: cutEdges.length };
+  }
+
+  function splitMeshByPlane(mesh, planePoint, planeNormal, options = {}) {
+    if (!mesh || !mesh.triangles.length) return null;
+    const nP = norm3(planeNormal);
+    const snapToCrease = Boolean(options.snapToCrease);
+
+    if (snapToCrease) {
+      const preview = computePlaneCutPreview(mesh, planePoint, nP, { snapToCrease: true });
+      if (!preview.cutEdges.length || !preview.triSide) return null;
+      const buildHalf = (targetSign, capNormalHint) => {
+        const newPos = [], vMap = new Map(), newTris = [];
+        const mapV = (vi) => {
+          if (vMap.has(vi)) return vMap.get(vi);
+          const id = newPos.length; newPos.push([...mesh.positions[vi]]); vMap.set(vi, id); return id;
+        };
+        const dirEdges = new Set();
+        for (let ti = 0; ti < mesh.triangles.length; ti++) {
+          if (preview.triSide[ti] !== targetSign) continue;
+          const [a, b, c] = mesh.triangles[ti];
+          const na = mapV(a), nb = mapV(b), nc = mapV(c);
+          newTris.push([na, nb, nc]);
+          dirEdges.add(`${na}:${nb}`); dirEdges.add(`${nb}:${nc}`); dirEdges.add(`${nc}:${na}`);
+        }
+        if (newTris.length < 3) return null;
+        // Any directed edge (u->v) whose reverse (v->u) is missing is an open cut boundary; cap edge needs (v->u)
+        const capEdges = [];
+        for (const key of dirEdges) {
+          const [u, v] = key.split(':').map(Number);
+          if (!dirEdges.has(`${v}:${u}`)) capEdges.push([v, u]);
+        }
+        capOpenBoundaryEdges(newPos, newTris, capEdges, capNormalHint);
+        return createMesh(mesh.name, newPos, newTris, []);
+      };
+      const posMesh = buildHalf(1, scale3(nP, -1));
+      const negMesh = buildHalf(-1, nP);
+      if (!posMesh || !negMesh) return null;
+      return { posMesh, negMesh, normal: nP, point: [...planePoint], mode: 'crease' };
+    }
+
+    // Exact flat-plane dual split with watertight healing on BOTH sides
+    const d = mesh.positions.map((p) => {
+      const sd = dot3(sub3(p, planePoint), nP);
+      return Math.abs(sd) < 1e-6 ? (sd >= 0 ? 1e-6 : -1e-6) : sd;
+    });
+    const buildExactHalf = (keepPositive) => {
+      const newPos = [], keptMap = new Map(), cutMap = new Map();
+      const keepVert = (vi) => {
+        if (keptMap.has(vi)) return keptMap.get(vi);
+        const id = newPos.length; newPos.push([...mesh.positions[vi]]); keptMap.set(vi, id); return id;
+      };
+      const cutVert = (a, b) => {
+        const ek = edgeKey(a, b);
+        if (cutMap.has(ek)) return cutMap.get(ek);
+        const t = d[a] / (d[a] - d[b]);
+        const id = newPos.length;
+        newPos.push(add3(mesh.positions[a], scale3(sub3(mesh.positions[b], mesh.positions[a]), t)));
+        cutMap.set(ek, id); return id;
+      };
+      const newTris = [], capEdges = [];
+      for (const [i0, i1, i2] of mesh.triangles) {
+        const verts = [i0, i1, i2];
+        const k = [keepPositive ? d[i0] > 0 : d[i0] < 0, keepPositive ? d[i1] > 0 : d[i1] < 0, keepPositive ? d[i2] > 0 : d[i2] < 0];
+        const kc = (k[0] ? 1 : 0) + (k[1] ? 1 : 0) + (k[2] ? 1 : 0);
+        if (kc === 0) continue;
+        if (kc === 3) { newTris.push([keepVert(i0), keepVert(i1), keepVert(i2)]); continue; }
+        const rot = k[0] && !k[2] ? 0 : (k[1] && !k[0] ? 1 : 2);
+        const A = verts[rot], B = verts[(rot + 1) % 3], C = verts[(rot + 2) % 3];
+        if (kc === 1) {
+          const cAB = cutVert(A, B), cCA = cutVert(C, A);
+          newTris.push([keepVert(A), cAB, cCA]);
+          capEdges.push([cCA, cAB]);
+        } else {
+          const cBC = cutVert(B, C), cCA = cutVert(C, A);
+          newTris.push([keepVert(A), keepVert(B), cBC], [keepVert(A), cBC, cCA]);
+          capEdges.push([cCA, cBC]);
+        }
+      }
+      if (newTris.length < 3 || !capEdges.length) return null;
+      capOpenBoundaryEdges(newPos, newTris, capEdges, keepPositive ? scale3(nP, -1) : nP);
+      return createMesh(mesh.name, newPos, newTris, []);
+    };
+    const posMesh = buildExactHalf(true);
+    const negMesh = buildExactHalf(false);
+    if (!posMesh || !negMesh) return null;
+    return { posMesh, negMesh, normal: nP, point: [...planePoint], mode: 'plane' };
+  }
+
+  function combineAssemblyParts(parts, baseName) {
+    const positions = [], triangles = [], partIDs = [];
+    for (const part of parts) {
+      const vOff = positions.length;
+      for (const p of part.mesh.positions) positions.push([...p]);
+      for (const [a, b, c] of part.mesh.triangles) {
+        triangles.push([a + vOff, b + vOff, c + vOff]);
+        partIDs.push(part.id);
+      }
+    }
+    const merged = createMesh(baseName || 'Sliced Model', positions, triangles, []);
+    merged.partIDs = new Int32Array(partIDs);
+    return merged;
   }
 
   // ===== Phase 5: Watertight Loop Subdivision, Manifold-Safe Decimation, Taubin Smooth & Add/Remove Vertex =====
@@ -3279,10 +3644,11 @@
   const canvas = document.getElementById('glCanvas'), uvCanvas = document.getElementById('uvCanvas'), uvCtx = uvCanvas.getContext('2d');
   const gl = canvas.getContext('webgl', { antialias: true, alpha: false });
   const vsMesh = `
-    attribute vec3 aPos, aFlatPos, aNorm, aFlatNorm, aBary; attribute vec2 aUV; attribute float aCls, aStretch, aHi;
-    uniform mat4 uMVP, uMV; uniform float uMorph; varying vec3 vNorm, vBary; varying vec2 vUV; varying float vCls, vStretch, vHi;
+    attribute vec3 aPos, aExplode, aFlatPos, aNorm, aFlatNorm, aBary; attribute vec2 aUV; attribute float aCls, aStretch, aHi;
+    uniform mat4 uMVP, uMV; uniform float uMorph, uExplode; varying vec3 vNorm, vBary; varying vec2 vUV; varying float vCls, vStretch, vHi;
     void main() {
-      vec3 p = mix(aPos, aFlatPos, uMorph);
+      vec3 p3d = aPos + aExplode * uExplode;
+      vec3 p = mix(p3d, aFlatPos, uMorph);
       vec3 n = mix(aNorm, aFlatNorm, uMorph);
       gl_Position = uMVP * vec4(p, 1.0);
       vNorm = normalize((uMV * vec4(n, 0.0)).xyz);
@@ -3299,6 +3665,7 @@
       return vec3(0.20, 0.60, 0.86);
     }
     void main() {
+      if (vHi < -0.5) discard;
       vec3 n = normalize(vNorm);
       float ndotl = max(0.0, dot(n, normalize(vec3(0.45, 0.72, 0.65))));
       float rim = pow(1.0 - clamp(abs(n.z), 0.0, 1.0), 2.2) * 0.22;
@@ -3314,16 +3681,30 @@
       gl_FragColor = vec4(lit, 1.0);
     }`;
   const vsLine = `
-    attribute vec3 aPos, aFlatPos, aCol; uniform mat4 uMVP; uniform float uMorph; varying vec3 vCol;
-    void main() { vec4 p = uMVP * vec4(mix(aPos, aFlatPos, uMorph), 1.0); p.z -= 0.0025 * p.w; gl_Position = p; vCol = aCol; }`;
+    attribute vec3 aPos, aExplode, aFlatPos, aCol; uniform mat4 uMVP; uniform float uMorph, uExplode; varying vec3 vCol;
+    void main() { vec3 p3d = aPos + aExplode * uExplode; vec4 p = uMVP * vec4(mix(p3d, aFlatPos, uMorph), 1.0); p.z -= 0.0025 * p.w; gl_Position = p; vCol = aCol; }`;
   const fsLine = `precision mediump float; varying vec3 vCol; void main() { gl_FragColor = vec4(vCol, 1.0); }`;
+  const vsSheet = `
+    attribute vec3 aPos; attribute vec2 aUV; uniform mat4 uMVP; varying vec2 vUV;
+    void main() { gl_Position = uMVP * vec4(aPos, 1.0); vUV = aUV; }`;
+  const fsSheet = `
+    precision mediump float; varying vec2 vUV; uniform vec4 uColor;
+    void main() {
+      vec2 g = abs(fract(vUV * 8.0 - 0.5) - 0.5) / 0.035;
+      float grid = 1.0 - clamp(min(g.x, g.y), 0.0, 1.0);
+      float border = step(0.965, max(abs(vUV.x * 2.0 - 1.0), abs(vUV.y * 2.0 - 1.0)));
+      float alpha = clamp(uColor.a + grid * 0.16 + border * 0.42, 0.0, 0.85);
+      vec3 col = mix(uColor.rgb, vec3(0.95, 0.98, 1.0), clamp(grid * 0.35 + border * 0.75, 0.0, 1.0));
+      gl_FragColor = vec4(col, alpha);
+    }`;
   function compileProg(vsSrc, fsSrc) {
     const sh = (t, s) => { const o = gl.createShader(t); gl.shaderSource(o, s); gl.compileShader(o); return o; };
     const p = gl.createProgram(); gl.attachShader(p, sh(gl.VERTEX_SHADER, vsSrc)); gl.attachShader(p, sh(gl.FRAGMENT_SHADER, fsSrc)); gl.linkProgram(p); return p;
   }
-  const progMesh = compileProg(vsMesh, fsMesh), progLine = compileProg(vsLine, fsLine);
-  const meshBuf = { pos: gl.createBuffer(), flat: gl.createBuffer(), norm: gl.createBuffer(), flatNorm: gl.createBuffer(), uv: gl.createBuffer(), bary: gl.createBuffer(), cls: gl.createBuffer(), str: gl.createBuffer(), hi: gl.createBuffer(), count: 0 };
-  const lineBuf = { pos: gl.createBuffer(), flat: gl.createBuffer(), col: gl.createBuffer(), count: 0 };
+  const progMesh = compileProg(vsMesh, fsMesh), progLine = compileProg(vsLine, fsLine), progSheet = compileProg(vsSheet, fsSheet);
+  const meshBuf = { pos: gl.createBuffer(), explode: gl.createBuffer(), flat: gl.createBuffer(), norm: gl.createBuffer(), flatNorm: gl.createBuffer(), uv: gl.createBuffer(), bary: gl.createBuffer(), cls: gl.createBuffer(), str: gl.createBuffer(), hi: gl.createBuffer(), count: 0 };
+  const lineBuf = { pos: gl.createBuffer(), explode: gl.createBuffer(), flat: gl.createBuffer(), col: gl.createBuffer(), count: 0 };
+  const sheetBuf = { pos: gl.createBuffer(), uv: gl.createBuffer(), count: 0 };
   const gpuTex = gl.createTexture();
   gl.bindTexture(gl.TEXTURE_2D, gpuTex);
   gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 2, 2, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array([210,214,222,255, 190,196,208,255, 190,196,208,255, 210,214,222,255]));
@@ -3337,12 +3718,22 @@
     seamRiskEdges: [], paintedPngBytes: null, paintedImgEl: null,
     cam: { yaw: 1.02, pitch: 0.22, dist: 4.4, target: [0, -0.1, -0.1] },
     pngCfg: { res: 4096, bg: 'white', layout: 'clean' },
-    refCfg: { bg: 'dark', showArcs: true },
+    refCfg: { bg: 'dark', showArcs: true, showLabels: true },
     show2DUV: true, sync: null,
     activeSeamVerts: [], liveStrokeEdges: [], hoverEdges: [], loopFlip: false, snapEnabled: true,
     showDiagrams: false, showSeamLinks: true, smartShapes: true,
     peakReliefPct: 0, showPeakContours: true,
-    slicePlane: { active: false, worldY: null, rollDeg: 0, pitchDeg: 0, flip: false },
+    slicePlane: { active: false, worldX: null, worldY: null, worldZ: null, yawDeg: 0, pitchDeg: 0, rollDeg: 0, flip: false, snapToCrease: true, mode: 'split', dragPlane: false },
+    showAssemblyLabels: true,
+    assembly: {
+      originalMesh: null,
+      slices: [],
+      parts: [],
+      focusPartId: -1,
+      nextSliceNum: 1,
+      rebuilding: false,
+      joinedPreview: false
+    },
     selectedIslandId: 0,
     paint: {
       color: '#38bdf8', size: 24, opacity: 0.9, hardness: 0.65, symX: false,
@@ -3376,8 +3767,212 @@
     if (state.undoStack.length > 18) state.undoStack.shift();
   }
 
-  function loadAndSolveMesh(newMesh, resetCam = true) {
-    state.mesh = newMesh; state.topo = buildTopology(newMesh); state.undoStack = [];
+  const PART_COLORS = ['#22d3ee', '#34d399', '#fbbf24', '#fb7185', '#a78bfa', '#38bdf8', '#a3e635', '#fb923c', '#f472b6', '#818cf8'];
+
+  function cloneRawMesh(m) {
+    return createMesh(m.name, m.positions.map((p) => [...p]), m.triangles.map((t) => [...t]), m.quads ? m.quads.map((q) => [...q]) : []);
+  }
+
+  function initAssembly(rawMesh) {
+    const base = cloneRawMesh(rawMesh);
+    state.assembly = {
+      originalMesh: base,
+      slices: [],
+      parts: [{ id: 0, label: 'P1', name: 'Whole Model', color: PART_COLORS[0], mesh: base, sliceChain: [] }],
+      focusPartId: -1,
+      nextSliceNum: 1,
+      rebuilding: false,
+      joinedPreview: false
+    };
+  }
+
+  function getPartExplodeOffset(part) {
+    const out = [0, 0, 0];
+    if (!part || !part.sliceChain || !part.sliceChain.length) return out;
+    const sliceMap = new Map(state.assembly.slices.map((s) => [s.id, s]));
+    for (const step of part.sliceChain) {
+      const sl = sliceMap.get(step.sliceId);
+      const sep = sl ? sl.curSep : 0;
+      const dist = step.dir * step.sepDist * sep;
+      out[0] += step.normal[0] * dist;
+      out[1] += step.normal[1] * dist;
+      out[2] += step.normal[2] * dist;
+    }
+    return out;
+  }
+
+  function getEffectiveMorphStages() {
+    const hasSlices = state.assembly && state.assembly.slices.length > 0;
+    const m = state.morph;
+    if (!hasSlices) {
+      return { explodeFactor: 0, flattenFactor: m * m * (3 - 2 * m), stageLabel: m < 0.02 ? 'Whole 3D' : (m > 0.98 ? 'Flat 2D Skin' : 'Unwrapping Skin') };
+    }
+    if (state.animPlaying || m > 0.001) {
+      // 3-Stage Animation: 0% Whole 3D -> 0..35% Slices Separate -> 35..100% Skin Flattens
+      const sepT = Math.max(0, Math.min(1, m / 0.35));
+      const flatT = Math.max(0, Math.min(1, (m - 0.35) / 0.65));
+      const explodeFactor = sepT * sepT * (3 - 2 * sepT);
+      const flattenFactor = flatT * flatT * (3 - 2 * flatT);
+      const stageLabel = m < 0.02 ? 'Whole 3D' : (m <= 0.36 ? 'Separating Slices' : (m < 0.98 ? 'Flattening Skin' : 'Flat 2D Skin'));
+      return { explodeFactor, flattenFactor, stageLabel };
+    }
+    // Resting 3D view with slices: show separated parts unless user toggled Joined Preview
+    const explodeFactor = state.assembly.joinedPreview ? 0 : 1;
+    return { explodeFactor, flattenFactor: 0, stageLabel: state.assembly.joinedPreview ? 'Whole 3D (Joined)' : `${state.assembly.parts.length} Sliced Parts` };
+  }
+
+  function recomputeAssemblyFromSlices(animateNewSliceId = -1) {
+    const asm = state.assembly;
+    if (!asm.originalMesh) return false;
+    let curParts = [{ id: 0, label: 'P1', name: 'Part 1', color: PART_COLORS[0], mesh: cloneRawMesh(asm.originalMesh), sliceChain: [] }];
+    const validSlices = [];
+    for (const sl of asm.slices) {
+      const nextParts = [];
+      let didSplit = false;
+      for (const p of curParts) {
+        if (sl.targetPartId >= 0 && p.id !== sl.targetPartId) {
+          nextParts.push(p);
+          continue;
+        }
+        const res = splitMeshByPlane(p.mesh, sl.point, sl.normal, { snapToCrease: sl.snapToCrease });
+        if (res) {
+          didSplit = true;
+          const chainPos = [...p.sliceChain, { sliceId: sl.id, dir: 1, normal: res.normal, sepDist: sl.sepDist }];
+          const chainNeg = [...p.sliceChain, { sliceId: sl.id, dir: -1, normal: res.normal, sepDist: sl.sepDist }];
+          nextParts.push({ id: 0, label: '', name: '', color: '', mesh: res.posMesh, sliceChain: chainPos });
+          nextParts.push({ id: 0, label: '', name: '', color: '', mesh: res.negMesh, sliceChain: chainNeg });
+        } else {
+          nextParts.push(p);
+        }
+      }
+      if (didSplit) {
+        validSlices.push(sl);
+        curParts = nextParts.map((p, idx) => ({
+          ...p,
+          id: idx,
+          label: `P${idx + 1}`,
+          name: `Part ${idx + 1}`,
+          color: PART_COLORS[idx % PART_COLORS.length]
+        }));
+      }
+    }
+    asm.slices = validSlices;
+    asm.parts = curParts;
+    if (asm.focusPartId >= asm.parts.length) asm.focusPartId = -1;
+    const merged = asm.slices.length
+      ? combineAssemblyParts(asm.parts, asm.originalMesh.name)
+      : cloneRawMesh(asm.originalMesh);
+    if (!asm.slices.length) {
+      merged.partIDs = new Int32Array(merged.triangles.length);
+    }
+    state.mesh = merged;
+    state.topo = buildTopology(merged);
+    state.pendingPreview = null;
+    state.sync = null;
+    if (animateNewSliceId >= 0) {
+      const sl = asm.slices.find((s) => s.id === animateNewSliceId);
+      if (sl) { sl.curSep = 0; sl.targetSep = 1; }
+    }
+    applyLayoutAndUnwrap(true);
+    if (typeof syncAssemblyUI === 'function') syncAssemblyUI();
+    return true;
+  }
+
+  function applyPaperSlice(planePoint, planeNormal, snapToCrease = true) {
+    if (!state.mesh) return false;
+    if (!state.assembly.originalMesh) initAssembly(state.mesh);
+    const b = getMeshBounds(state.mesh);
+    const sepDist = Math.max(0.08, b.radius * 0.16);
+    const slId = state.assembly.nextSliceNum++;
+    // Convert planePoint from currently-exploded visual space back to base space if focusing a shifted part
+    let basePoint = [...planePoint];
+    if (state.assembly.focusPartId >= 0) {
+      const fp = state.assembly.parts[state.assembly.focusPartId];
+      if (fp) {
+        const off = getPartExplodeOffset(fp);
+        basePoint = sub3(planePoint, off);
+      }
+    }
+    const newSlice = {
+      id: slId,
+      label: `S${slId}`,
+      point: basePoint,
+      normal: norm3(planeNormal),
+      snapToCrease: Boolean(snapToCrease),
+      targetPartId: state.assembly.focusPartId,
+      sepDist,
+      curSep: 0,
+      targetSep: 1,
+      pendingRemove: false
+    };
+    const prevCount = state.assembly.parts.length;
+    state.assembly.slices.push(newSlice);
+    state.assembly.joinedPreview = false;
+    recomputeAssemblyFromSlices(slId);
+    if (state.assembly.parts.length <= prevCount) {
+      state.assembly.slices = state.assembly.slices.filter((s) => s.id !== slId);
+      showToast('Sheet did not bisect the model — move or rotate the sheet so the cut line crosses the mesh.');
+      return false;
+    }
+    showToast(`Sliced (${newSlice.label}) into ${state.assembly.parts.length} healed parts${snapToCrease ? ' (Crease-Snapped)' : ''}!`);
+    return true;
+  }
+
+  function undoSliceById(sliceId, immediate = false) {
+    const sl = state.assembly.slices.find((s) => s.id === sliceId);
+    if (!sl) return false;
+    if (immediate || sl.curSep <= 0.02) {
+      state.assembly.slices = state.assembly.slices.filter((s) => s.id !== sliceId);
+      recomputeAssemblyFromSlices(-1);
+      showToast(`Rejoined slice ${sl.label}`);
+      return true;
+    }
+    sl.targetSep = 0;
+    sl.pendingRemove = true;
+    showToast(`Animating ${sl.label} back together…`);
+    return true;
+  }
+
+  function rebuildAllSlices(immediate = false) {
+    if (!state.assembly.slices.length) { showToast('Model is already whole.'); return false; }
+    if (immediate) {
+      state.assembly.slices = [];
+      state.assembly.rebuilding = false;
+      state.assembly.focusPartId = -1;
+      recomputeAssemblyFromSlices(-1);
+      showToast('Model rebuilt into whole mesh!');
+      return true;
+    }
+    state.assembly.rebuilding = true;
+    state.assembly.joinedPreview = false;
+    for (const sl of state.assembly.slices) { sl.targetSep = 0; sl.pendingRemove = true; }
+    showToast('Rebuilding model — animating all slices back together…');
+    return true;
+  }
+
+  function focusAssemblyPart(partId) {
+    state.assembly.focusPartId = (partId >= 0 && partId < state.assembly.parts.length) ? partId : -1;
+    // Frame camera on focused part (or whole model)
+    if (state.assembly.focusPartId >= 0) {
+      const p = state.assembly.parts[state.assembly.focusPartId];
+      const b = getMeshBounds(p.mesh);
+      const off = getPartExplodeOffset(p);
+      state.cam.target = add3(b.center, off);
+      state.cam.dist = Math.max(0.45, b.radius * 2.5);
+    } else if (state.mesh) {
+      const b = getMeshBounds(state.mesh);
+      state.cam.target = [...b.center];
+      state.cam.dist = Math.max(0.5, b.radius * 2.35);
+    }
+    uploadMeshBuffers(); uploadLineBuffers(); render2DUV();
+    if (typeof syncAssemblyUI === 'function') syncAssemblyUI();
+  }
+
+  function loadAndSolveMesh(newMesh, resetCam = true, preserveAssembly = false) {
+    if (!preserveAssembly) initAssembly(newMesh);
+    state.mesh = newMesh;
+    if (!state.mesh.partIDs) state.mesh.partIDs = new Int32Array(state.mesh.triangles.length);
+    state.topo = buildTopology(newMesh); state.undoStack = [];
     state.pendingPreview = null; state.seamRiskEdges = []; state.paintedPngBytes = null; state.paintedImgEl = null; state.sync = null;
     state.activeSeamVerts = []; state.liveStrokeEdges = [];
     if (resetCam) {
@@ -3387,23 +3982,29 @@
       state.cam.dist = Math.max(0.5, len3(sub3(hi, lo)) * 1.15);
     }
     applyLayoutAndUnwrap(true);
+    if (typeof syncAssemblyUI === 'function') syncAssemblyUI();
   }
 
   function getActiveSlicePlane(mesh = state.mesh) {
     if (!mesh) return null;
-    const b = getMeshBounds(mesh), sp = state.slicePlane;
-    if (sp.worldY === null || !Number.isFinite(sp.worldY)) {
-      sp.worldY = b.lo[1] + (b.hi[1] - b.lo[1]) * 0.18;
-    }
-    const point = [b.center[0], sp.worldY, b.center[2]];
-    const rx = sp.pitchDeg * Math.PI / 180, rz = sp.rollDeg * Math.PI / 180;
-    let n = [0, 1, 0];
-    // Roll around Z
-    n = [-Math.sin(rz), Math.cos(rz), 0];
-    // Pitch around X
-    n = [n[0], n[1] * Math.cos(rx), n[1] * Math.sin(rx)];
+    const focusPart = (state.assembly && state.assembly.focusPartId >= 0) ? state.assembly.parts[state.assembly.focusPartId] : null;
+    const b = focusPart ? getMeshBounds(focusPart.mesh) : getMeshBounds(mesh);
+    const off = focusPart ? getPartExplodeOffset(focusPart) : [0, 0, 0];
+    const ctr = add3(b.center, off);
+    const sp = state.slicePlane;
+    if (sp.worldX === null || !Number.isFinite(sp.worldX)) sp.worldX = ctr[0];
+    if (sp.worldY === null || !Number.isFinite(sp.worldY)) sp.worldY = ctr[1];
+    if (sp.worldZ === null || !Number.isFinite(sp.worldZ)) sp.worldZ = ctr[2];
+    const point = [sp.worldX, sp.worldY, sp.worldZ];
+    const ry = (sp.yawDeg || 0) * Math.PI / 180;
+    const rx = (sp.pitchDeg || 0) * Math.PI / 180;
+    const rz = (sp.rollDeg || 0) * Math.PI / 180;
+    // Start with normal +Y, apply Roll (Z), Pitch (X), then Yaw (Y)
+    let n = [-Math.sin(rz), Math.cos(rz), 0];
+    n = [n[0], n[1] * Math.cos(rx) - n[2] * Math.sin(rx), n[1] * Math.sin(rx) + n[2] * Math.cos(rx)];
+    n = [n[0] * Math.cos(ry) + n[2] * Math.sin(ry), n[1], -n[0] * Math.sin(ry) + n[2] * Math.cos(ry)];
     if (sp.flip) n = scale3(n, -1);
-    return { point, normal: norm3(n), radius: b.radius };
+    return { point, normal: norm3(n), radius: Math.max(b.radius, 0.35) };
   }
 
   function applyLayoutAndUnwrap(regenerateSeams = true) {
@@ -3495,18 +4096,52 @@
     state.dist = analyzeDistortion(m); syncAllUI(); uploadMeshBuffers(); uploadLineBuffers(); render2DUV();
   }
 
+  function getPartOffsetsById() {
+    const map = new Map();
+    if (state.assembly && state.assembly.parts) {
+      for (const p of state.assembly.parts) map.set(p.id, getPartExplodeOffset(p));
+    }
+    return map;
+  }
+
+  function refreshExplodeBuffersOnly() {
+    const m = state.pendingPreview ? state.pendingPreview.prevMesh : state.mesh;
+    if (!m || !meshBuf.count) return;
+    const tc = m.triangles.length, vc = tc * 3;
+    const explode = new Float32Array(vc * 3);
+    const partOffsets = getPartOffsetsById();
+    const pids = m.partIDs;
+    for (let ti = 0; ti < tc; ti++) {
+      const pid = pids ? pids[ti] : 0;
+      const off = partOffsets.get(pid) || [0, 0, 0];
+      for (let c = 0; c < 3; c++) {
+        const o = (ti * 3 + c) * 3;
+        explode[o] = off[0]; explode[o + 1] = off[1]; explode[o + 2] = off[2];
+      }
+    }
+    gl.bindBuffer(gl.ARRAY_BUFFER, meshBuf.explode);
+    gl.bufferData(gl.ARRAY_BUFFER, explode, gl.DYNAMIC_DRAW);
+    uploadLineBuffers();
+  }
+
   function uploadMeshBuffers() {
     const m = state.pendingPreview ? state.pendingPreview.prevMesh : state.mesh;
     const d = state.pendingPreview ? state.pendingPreview.projDist : state.dist;
     if (!m || !d) return;
     const tc = m.triangles.length, vc = tc*3, flatScale = 3.2;
-    const pos = new Float32Array(vc*3), flat = new Float32Array(vc*3), norm = new Float32Array(vc*3), flatNorm = new Float32Array(vc*3), uv = new Float32Array(vc*2);
+    const pos = new Float32Array(vc*3), explode = new Float32Array(vc*3), flat = new Float32Array(vc*3), norm = new Float32Array(vc*3), flatNorm = new Float32Array(vc*3), uv = new Float32Array(vc*2);
     const bary = new Float32Array(vc*3), cls = new Float32Array(vc), str = new Float32Array(vc), hi = new Float32Array(vc);
     const hiTri = state.sync ? state.sync.triIdx : -1, hiIsl = state.sync ? state.sync.islandId : -1, islTotal = new Set(m.islandIDs).size;
     const hasPeaks = Boolean(m.peakReliefPct > 0 && m.cornerPeakZ && m.cornerPeakZ.length === vc);
+    const partOffsets = getPartOffsetsById();
+    const pids = m.partIDs;
+    const focusPid = (state.assembly && state.assembly.focusPartId >= 0) ? state.assembly.focusPartId : -1;
     for (let ti = 0; ti < tc; ti++) {
       const tri = m.triangles[ti], td = d.perTri[ti] || { cls: 0, stretch: 0 };
-      const hiVal = (ti === hiTri) ? 1.0 : ((hiIsl >= 0 && m.islandIDs[ti] === hiIsl && islTotal > 1) ? 0.25 : 0.0);
+      const pid = pids ? pids[ti] : 0;
+      const off = partOffsets.get(pid) || [0, 0, 0];
+      const hiddenByFocus = (focusPid >= 0 && pid !== focusPid);
+      const hiVal = hiddenByFocus ? -1.0 : ((ti === hiTri) ? 1.0 : ((hiIsl >= 0 && m.islandIDs[ti] === hiIsl && islTotal > 1) ? 0.25 : 0.0));
       let fn = [0, 0, 1];
       if (hasPeaks) {
         const b = ti * 6, zb = ti * 3;
@@ -3521,6 +4156,7 @@
         const u = m.cornerUVs[o*2], v = m.cornerUVs[o*2+1];
         const pz = hasPeaks ? m.cornerPeakZ[o] * flatScale : 0;
         pos[o*3]=p[0]; pos[o*3+1]=p[1]; pos[o*3+2]=p[2];
+        explode[o*3]=off[0]; explode[o*3+1]=off[1]; explode[o*3+2]=off[2];
         flat[o*3]=(u - 0.5)*flatScale; flat[o*3+1]=(v - 0.5)*flatScale; flat[o*3+2]=pz;
         norm[o*3]=n[0]; norm[o*3+1]=n[1]; norm[o*3+2]=n[2];
         flatNorm[o*3]=fn[0]; flatNorm[o*3+1]=fn[1]; flatNorm[o*3+2]=fn[2];
@@ -3528,21 +4164,27 @@
       }
     }
     const bind = (b, arr) => { gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, arr, gl.STATIC_DRAW); };
-    bind(meshBuf.pos,pos); bind(meshBuf.flat,flat); bind(meshBuf.norm,norm); bind(meshBuf.flatNorm,flatNorm); bind(meshBuf.uv,uv);
+    bind(meshBuf.pos,pos); bind(meshBuf.explode,explode); bind(meshBuf.flat,flat); bind(meshBuf.norm,norm); bind(meshBuf.flatNorm,flatNorm); bind(meshBuf.uv,uv);
     bind(meshBuf.bary,bary); bind(meshBuf.cls,cls); bind(meshBuf.str,str); bind(meshBuf.hi,hi);
     meshBuf.count = vc;
   }
 
   function uploadLineBuffers() {
     const m = state.pendingPreview ? state.pendingPreview.prevMesh : state.mesh; if (!m) return;
-    const lPos = [], lFlat = [], lCol = [], flatScale = 3.2;
+    const lPos = [], lExp = [], lFlat = [], lCol = [], flatScale = 3.2;
     const hasPeaks = Boolean(m.peakReliefPct > 0 && m.cornerPeakZ && m.cornerPeakZ.length === m.triangles.length * 3);
+    const partOffsets = getPartOffsetsById();
+    const pids = m.partIDs;
+    const focusPid = (state.assembly && state.assembly.focusPartId >= 0) ? state.assembly.focusPartId : -1;
 
     const edgeToCornerUV = new Map();
+    const edgeToPartId = new Map();
     for (let ti = 0; ti < m.triangles.length; ti++) {
       const t = m.triangles[ti], b = ti*6, zb = ti*3;
+      const pid = pids ? pids[ti] : 0;
       for (const [c0, c1] of [[0,1],[1,2],[2,0]]) {
         const ek = edgeKey(t[c0], t[c1]);
+        if (!edgeToPartId.has(ek)) edgeToPartId.set(ek, pid);
         if (!edgeToCornerUV.has(ek)) {
           edgeToCornerUV.set(ek, [
             t[c0], [m.cornerUVs[b+c0*2], m.cornerUVs[b+c0*2+1], hasPeaks ? m.cornerPeakZ[zb+c0] : 0],
@@ -3554,6 +4196,9 @@
 
     const pushEdges = (edges, r, g, b) => {
       for (const ek of edges) {
+        const pid = edgeToPartId.get(ek) ?? 0;
+        if (focusPid >= 0 && pid !== focusPid) continue;
+        const off = partOffsets.get(pid) || [0, 0, 0];
         const [u, v] = parseEdge(ek), p0 = m.positions[u], p1 = m.positions[v];
         const cuv = edgeToCornerUV.get(ek);
         let f0 = [p0[0],p0[1],p0[2]], f1 = [p1[0],p1[1],p1[2]];
@@ -3563,6 +4208,7 @@
           f1 = [(uv1[0]-0.5)*flatScale, (uv1[1]-0.5)*flatScale, uv1[2]*flatScale];
         }
         lPos.push(p0[0],p0[1],p0[2], p1[0],p1[1],p1[2]);
+        lExp.push(off[0],off[1],off[2], off[0],off[1],off[2]);
         lFlat.push(f0[0],f0[1],f0[2], f1[0],f1[1],f1[2]);
         lCol.push(r,g,b, r,g,b);
       }
@@ -3574,18 +4220,45 @@
     if (state.liveStrokeEdges.length) pushEdges(state.liveStrokeEdges, 1.0, 0.20, 0.85);
     if (document.getElementById('ovVal').checked) pushEdges(state.seamRiskEdges, 1.0, 0.15, 0.25);
 
+    sheetBuf.count = 0;
     if (state.slicePlane.active) {
       const sp = getActiveSlicePlane(m);
       if (sp) {
         const nP = sp.normal, ref = Math.abs(nP[1]) < 0.9 ? [0,1,0] : [1,0,0];
-        const pU = norm3(cross3(ref, nP)), pV = norm3(cross3(nP, pU)), szP = sp.radius * 1.18;
-        const pushSeg = (a, b, r, g, c) => { lPos.push(a[0],a[1],a[2], b[0],b[1],b[2]); lFlat.push(a[0],a[1],a[2], b[0],b[1],b[2]); lCol.push(r,g,c, r,g,c); };
-        for (let k = -4; k <= 4; k++) {
-          const t = (k / 4) * szP, br = Math.abs(k) === 4 ? 1.0 : 0.45;
-          pushSeg(add3(sp.point, add3(scale3(pU, -szP), scale3(pV, t))), add3(sp.point, add3(scale3(pU, szP), scale3(pV, t))), 0.12*br, 0.92*br, 1.0*br);
-          pushSeg(add3(sp.point, add3(scale3(pV, -szP), scale3(pU, t))), add3(sp.point, add3(scale3(pV, szP), scale3(pU, t))), 0.12*br, 0.92*br, 1.0*br);
+        const pU = norm3(cross3(ref, nP)), pV = norm3(cross3(nP, pU)), szP = sp.radius * 1.28;
+        const c0 = add3(sp.point, add3(scale3(pU, -szP), scale3(pV, -szP)));
+        const c1 = add3(sp.point, add3(scale3(pU, szP), scale3(pV, -szP)));
+        const c2 = add3(sp.point, add3(scale3(pU, szP), scale3(pV, szP)));
+        const c3 = add3(sp.point, add3(scale3(pU, -szP), scale3(pV, szP)));
+        const sheetPos = new Float32Array([c0[0],c0[1],c0[2], c1[0],c1[1],c1[2], c2[0],c2[1],c2[2], c0[0],c0[1],c0[2], c2[0],c2[1],c2[2], c3[0],c3[1],c3[2]]);
+        const sheetUV = new Float32Array([0,0, 1,0, 1,1, 0,0, 1,1, 0,1]);
+        gl.bindBuffer(gl.ARRAY_BUFFER, sheetBuf.pos); gl.bufferData(gl.ARRAY_BUFFER, sheetPos, gl.DYNAMIC_DRAW);
+        gl.bindBuffer(gl.ARRAY_BUFFER, sheetBuf.uv); gl.bufferData(gl.ARRAY_BUFFER, sheetUV, gl.DYNAMIC_DRAW);
+        sheetBuf.count = 6;
+
+        const pushWorldSeg = (a, b, r, g, c, expOff = [0,0,0]) => {
+          lPos.push(a[0],a[1],a[2], b[0],b[1],b[2]);
+          lExp.push(expOff[0],expOff[1],expOff[2], expOff[0],expOff[1],expOff[2]);
+          lFlat.push(a[0],a[1],a[2], b[0],b[1],b[2]);
+          lCol.push(r,g,c, r,g,c);
+        };
+        // Normal arrow on the sheet
+        pushWorldSeg(sp.point, add3(sp.point, scale3(nP, szP * 0.42)), 0.25, 1.0, 0.58);
+        // Live glowing intersection / crease-snapped cut line directly on the 3D model!
+        const focusOff = (focusPid >= 0 && partOffsets.has(focusPid)) ? partOffsets.get(focusPid) : [0, 0, 0];
+        const previewPoint = sub3(sp.point, focusOff);
+        const cutPrev = computePlaneCutPreview(m, previewPoint, nP, { snapToCrease: state.slicePlane.snapToCrease, partFilter: focusPid });
+        const lineCol = state.slicePlane.snapToCrease ? [0.22, 1.0, 0.55] : [1.0, 0.24, 0.62];
+        for (const [pa, pb] of cutPrev.segments) {
+          pushWorldSeg(pa, pb, lineCol[0], lineCol[1], lineCol[2], focusOff);
         }
-        pushSeg(sp.point, add3(sp.point, scale3(nP, szP * 0.45)), 0.2, 1.0, 0.55);
+        const badgeEl = document.getElementById('sliceHitBadge');
+        if (badgeEl) {
+          badgeEl.textContent = cutPrev.hitCount > 0
+            ? (state.slicePlane.snapToCrease ? `Crease Cut: ${cutPrev.hitCount} edges` : `Plane Cut: ${cutPrev.hitCount} segs`)
+            : 'Move sheet to bisect model';
+          badgeEl.className = cutPrev.hitCount > 0 ? 'badge ok' : 'badge';
+        }
       }
     }
 
@@ -3593,11 +4266,13 @@
       const p = state.sync.pos3D, s = 0.075, fp = [(state.sync.uv2D[0]-0.5)*flatScale, (state.sync.uv2D[1]-0.5)*flatScale, 0.01];
       for (const [a,b] of [[[s,0,0],[-s,0,0]], [[0,s,0],[0,-s,0]], [[0,0,s],[0,0,-s]]]) {
         lPos.push(p[0]+a[0],p[1]+a[1],p[2]+a[2], p[0]+b[0],p[1]+b[1],p[2]+b[2]);
+        lExp.push(0,0,0, 0,0,0);
         lFlat.push(fp[0]+a[0],fp[1]+a[1],fp[2], fp[0]+b[0],fp[1]+b[1],fp[2]);
         lCol.push(1.0,0.95,0.15, 1.0,0.95,0.15);
       }
     }
     gl.bindBuffer(gl.ARRAY_BUFFER, lineBuf.pos); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(lPos), gl.DYNAMIC_DRAW);
+    gl.bindBuffer(gl.ARRAY_BUFFER, lineBuf.explode); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(lExp), gl.DYNAMIC_DRAW);
     gl.bindBuffer(gl.ARRAY_BUFFER, lineBuf.flat); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(lFlat), gl.DYNAMIC_DRAW);
     gl.bindBuffer(gl.ARRAY_BUFFER, lineBuf.col); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(lCol), gl.DYNAMIC_DRAW);
     lineBuf.count = lPos.length / 3;
@@ -3621,16 +4296,6 @@
     ctx.arcTo(x, y + h, x, y, rr);
     ctx.arcTo(x, y, x + w, y, rr);
     ctx.closePath();
-  }
-
-  function getMeshBounds(mesh) {
-    if (mesh._bounds) return mesh._bounds;
-    const lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity];
-    for (const p of mesh.positions) for (let k = 0; k < 3; k++) { lo[k] = Math.min(lo[k], p[k]); hi[k] = Math.max(hi[k], p[k]); }
-    const center = [(lo[0]+hi[0])*0.5, (lo[1]+hi[1])*0.5, (lo[2]+hi[2])*0.5];
-    const radius = Math.max(1e-4, 0.5 * len3(sub3(hi, lo)));
-    mesh._bounds = { lo, hi, center, radius };
-    return mesh._bounds;
   }
 
   function computeIslandViewDir(mesh, islandId) {
@@ -4017,7 +4682,7 @@
   function renderReferenceSheetCanvas(targetCanvas, mesh, topo, opts = {}) {
     if (!targetCanvas || !mesh) return;
     const w = opts.width || 2400, h = opts.height || 1500;
-    const bgMode = opts.bgMode || 'dark', showArcs = opts.showArcs !== false;
+    const bgMode = opts.bgMode || 'dark', showArcs = opts.showArcs !== false, showLabels = opts.showLabels !== false;
     if (targetCanvas.width !== w) targetCanvas.width = w;
     if (targetCanvas.height !== h) targetCanvas.height = h;
     const ctx = targetCanvas.getContext('2d');
@@ -4073,16 +4738,18 @@
       const c = centers.get(id) || [0,0,0]; c[0]+=x0+x1+x2; c[1]+=y0+y1+y2; c[2]+=3; centers.set(id, c);
     }
 
-    drawSeamPairMarkers(ctx, mesh, topo, ox, oy, sz, { showColoredSeams: true, showBadges: true, showArcs, bgMode, maxBadges: 18 });
+    drawSeamPairMarkers(ctx, mesh, topo, ox, oy, sz, { showColoredSeams: true, showBadges: showLabels, showArcs, bgMode, maxBadges: 18 });
     ctx.strokeStyle = isLight ? 'rgba(15,23,42,0.25)' : 'rgba(255,255,255,0.24)'; ctx.lineWidth = 1.5; ctx.strokeRect(ox, oy, sz, sz);
 
-    const lblPx = Math.max(12, Math.round(sz * 0.022));
-    ctx.font = `800 ${lblPx}px sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    for (const [id, [sx,sy,cnt]] of centers.entries()) {
-      const sh = mesh.islandShapes ? mesh.islandShapes.get(id) : null;
-      const txt = `#${id+1}${(sh && sh.usedPrimitive) ? ' ' + (sh.type==='Plane'?'Flat':sh.type) : ''}`;
-      ctx.fillStyle = isLight ? '#0f172a' : '#ffffff';
-      ctx.fillText(txt, sx/cnt, sy/cnt);
+    if (showLabels) {
+      const lblPx = Math.max(12, Math.round(sz * 0.022));
+      ctx.font = `800 ${lblPx}px sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      for (const [id, [sx,sy,cnt]] of centers.entries()) {
+        const sh = mesh.islandShapes ? mesh.islandShapes.get(id) : null;
+        const txt = `#${id+1}${(sh && sh.usedPrimitive) ? ' ' + (sh.type==='Plane'?'Flat':sh.type) : ''}`;
+        ctx.fillStyle = isLight ? '#0f172a' : '#ffffff';
+        ctx.fillText(txt, sx/cnt, sy/cnt);
+      }
     }
 
     // Right panel Top: BIG 3D Origin Diagram Grid
@@ -4200,33 +4867,67 @@
     const dpr = Math.min(2, window.devicePixelRatio || 1), rect = uvCanvas.getBoundingClientRect();
     const w = Math.max(10, Math.floor(rect.width*dpr)), h = Math.max(10, Math.floor(rect.height*dpr));
     if (uvCanvas.width !== w || uvCanvas.height !== h) { uvCanvas.width = w; uvCanvas.height = h; }
-    const pad = 16*dpr, sz = Math.max(10, Math.min(w, h) - pad*2), ox = (w-sz)*0.5, oy = (h-sz)*0.5;
+    const m = state.pendingPreview ? state.pendingPreview.prevMesh : state.mesh, d = state.pendingPreview ? state.pendingPreview.projDist : state.dist;
+    const focusPid = (state.assembly && state.assembly.focusPartId >= 0 && m && m.partIDs) ? state.assembly.focusPartId : -1;
+    const pad = 16*dpr;
+    let sz = Math.max(10, Math.min(w, h) - pad*2), ox = (w-sz)*0.5, oy = (h-sz)*0.5;
+    if (focusPid >= 0 && m) {
+      let u0 = Infinity, u1 = -Infinity, v0 = Infinity, v1 = -Infinity;
+      for (let ti = 0; ti < m.triangles.length; ti++) {
+        if (m.partIDs[ti] !== focusPid) continue;
+        const b = ti * 6;
+        for (let c = 0; c < 3; c++) {
+          const u = m.cornerUVs[b + c*2], v = m.cornerUVs[b + c*2 + 1];
+          if (u < u0) u0 = u; if (u > u1) u1 = u;
+          if (v < v0) v0 = v; if (v > v1) v1 = v;
+        }
+      }
+      if (Number.isFinite(u0) && u1 > u0 + 1e-4 && v1 > v0 + 1e-4) {
+        const span = Math.max(0.08, Math.max(u1 - u0, v1 - v0) * 1.18);
+        const cx = (u0 + u1) * 0.5, cy = (v0 + v1) * 0.5;
+        const baseSz = Math.max(10, Math.min(w, h) - pad*2);
+        sz = baseSz / span;
+        ox = w * 0.5 - cx * sz;
+        oy = h * 0.5 - (1 - cy) * sz;
+      }
+    }
     uvCanvas._layout = { ox, oy, sz, dpr };
-    uvCtx.clearRect(0, 0, w, h); uvCtx.fillStyle = '#11141a'; uvCtx.fillRect(ox, oy, sz, sz);
+    uvCtx.clearRect(0, 0, w, h); uvCtx.fillStyle = '#11141a'; uvCtx.fillRect(0, 0, w, h);
+    uvCtx.save();
+    uvCtx.beginPath(); uvCtx.rect(Math.max(0, ox), Math.max(0, oy), Math.min(w, sz), Math.min(h, sz));
+    uvCtx.fillStyle = '#11141a'; uvCtx.fillRect(ox, oy, sz, sz);
     uvCtx.strokeStyle = 'rgba(255,255,255,0.06)'; uvCtx.lineWidth = dpr;
     for (let i = 0; i <= 8; i++) { const p = (i/8)*sz; uvCtx.beginPath(); uvCtx.moveTo(ox+p,oy); uvCtx.lineTo(ox+p,oy+sz); uvCtx.stroke(); uvCtx.beginPath(); uvCtx.moveTo(ox,oy+p); uvCtx.lineTo(ox+sz,oy+p); uvCtx.stroke(); }
     const showTex = document.getElementById('ovTex').checked;
     if (showTex && state.paintedImgEl) uvCtx.drawImage(state.paintedImgEl, ox, oy, sz, sz);
-    const m = state.pendingPreview ? state.pendingPreview.prevMesh : state.mesh, d = state.pendingPreview ? state.pendingPreview.projDist : state.dist;
-    if (!m || !d) return;
+    if (!m || !d) { uvCtx.restore(); return; }
 
     const heatColors = ['rgba(46,204,113,0.44)', 'rgba(241,196,15,0.50)', 'rgba(231,76,60,0.58)', 'rgba(52,152,219,0.50)'];
-    const showHeat = document.getElementById('ovHeat').checked, centers = new Map(), hiTri = state.sync ? state.sync.triIdx : -1;
+    const showHeat = document.getElementById('ovHeat').checked, centers = new Map(), islandPart = new Map(), hiTri = state.sync ? state.sync.triIdx : -1;
     for (let ti = 0; ti < m.triangles.length; ti++) {
+      const pid = m.partIDs ? m.partIDs[ti] : 0;
+      const isFocused = (focusPid < 0 || pid === focusPid);
       const b=ti*6, x0=ox+m.cornerUVs[b]*sz, y0=oy+(1-m.cornerUVs[b+1])*sz, x1=ox+m.cornerUVs[b+2]*sz, y1=oy+(1-m.cornerUVs[b+3])*sz, x2=ox+m.cornerUVs[b+4]*sz, y2=oy+(1-m.cornerUVs[b+5])*sz;
       uvCtx.beginPath(); uvCtx.moveTo(x0,y0); uvCtx.lineTo(x1,y1); uvCtx.lineTo(x2,y2); uvCtx.closePath();
+      if (!isFocused) {
+        uvCtx.fillStyle = 'rgba(148,163,184,0.05)'; uvCtx.fill();
+        uvCtx.strokeStyle = 'rgba(148,163,184,0.09)'; uvCtx.lineWidth = 0.5*dpr; uvCtx.stroke();
+        continue;
+      }
       if (ti === hiTri) { uvCtx.fillStyle = 'rgba(253,224,71,0.85)'; uvCtx.fill(); }
       else if (showHeat) { const cls = d.perTri[ti]?.cls || 0; uvCtx.fillStyle = showTex ? heatColors[cls].replace(/0\.\d+/, '0.28') : heatColors[cls]; uvCtx.fill(); }
       uvCtx.strokeStyle = ti === hiTri ? '#fef08a' : (showTex ? 'rgba(255,255,255,0.28)' : 'rgba(226,232,240,0.34)');
       uvCtx.lineWidth = (ti === hiTri ? 2.0 : 0.7)*dpr; uvCtx.stroke();
       const id = m.islandIDs[ti] || 0, c = centers.get(id) || [0,0,0]; c[0]+=x0+x1+x2; c[1]+=y0+y1+y2; c[2]+=3; centers.set(id, c);
+      if (!islandPart.has(id)) islandPart.set(id, pid);
     }
     if (state.showPeakContours && m.peakReliefPct > 0) draw25DReliefOverlay(uvCtx, m, ox, oy, sz, 'dark');
     if (state.showSeamLinks && m.seamEdges.size) {
-      drawSeamPairMarkers(uvCtx, m, state.topo, ox, oy, sz, { showColoredSeams: true, showBadges: true, showArcs: false, bgMode: 'dark' });
+      drawSeamPairMarkers(uvCtx, m, state.topo, ox, oy, sz, { showColoredSeams: true, showBadges: state.showAssemblyLabels, showArcs: false, bgMode: 'dark' });
     } else if (m.seamEdges.size) {
       uvCtx.strokeStyle = '#fb923c'; uvCtx.lineWidth = 1.8*dpr; uvCtx.beginPath();
       for (let ti = 0; ti < m.triangles.length; ti++) {
+        if (focusPid >= 0 && m.partIDs && m.partIDs[ti] !== focusPid) continue;
         const tri = m.triangles[ti], b = ti*6;
         for (const [c0, c1] of [[0,1],[1,2],[2,0]]) if (m.seamEdges.has(edgeKey(tri[c0], tri[c1]))) {
           uvCtx.moveTo(ox+m.cornerUVs[b+c0*2]*sz, oy+(1-m.cornerUVs[b+c0*2+1])*sz);
@@ -4240,16 +4941,22 @@
       uvCtx.strokeStyle = '#fde047'; uvCtx.lineWidth = 2*dpr; uvCtx.beginPath(); uvCtx.arc(bx, by, 7*dpr, 0, Math.PI*2);
       uvCtx.moveTo(bx-12*dpr, by); uvCtx.lineTo(bx+12*dpr, by); uvCtx.moveTo(bx, by-12*dpr); uvCtx.lineTo(bx, by+12*dpr); uvCtx.stroke();
     }
-    uvCtx.fillStyle = '#ffffff'; uvCtx.font = `700 ${Math.round(12*dpr)}px sans-serif`; uvCtx.textAlign = 'center';
-    for (const [id, [sx,sy,cnt]] of centers.entries()) {
-      const sc = m.islandPriorities.get(id) || 1;
-      const shInfo = m.islandShapes ? m.islandShapes.get(id) : null;
-      const shTag = (state.smartShapes && shInfo && shInfo.usedPrimitive) ? ` ${shInfo.type === 'Plane' ? 'Flat' : shInfo.type}` : '';
-      const prioTag = sc > 1 ? ` (${sc}x)` : '';
-      uvCtx.fillText(`#${id+1}${shTag}${prioTag}`, sx/cnt, sy/cnt);
+    if (state.showAssemblyLabels) {
+      uvCtx.fillStyle = '#ffffff'; uvCtx.font = `700 ${Math.round(12*dpr)}px sans-serif`; uvCtx.textAlign = 'center';
+      const hasMultiParts = state.assembly && state.assembly.parts.length > 1;
+      for (const [id, [sx,sy,cnt]] of centers.entries()) {
+        const sc = m.islandPriorities.get(id) || 1;
+        const shInfo = m.islandShapes ? m.islandShapes.get(id) : null;
+        const shTag = (state.smartShapes && shInfo && shInfo.usedPrimitive) ? ` ${shInfo.type === 'Plane' ? 'Flat' : shInfo.type}` : '';
+        const prioTag = sc > 1 ? ` (${sc}x)` : '';
+        const pid = islandPart.get(id) ?? 0;
+        const pTag = hasMultiParts ? `P${pid+1}·` : '';
+        uvCtx.fillText(`${pTag}#${id+1}${shTag}${prioTag}`, sx/cnt, sy/cnt);
+      }
     }
     if (state.showDiagrams && m.diagramSlots && m.diagramSlots.length) drawAllDiagramSlots(uvCtx, m, ox, oy, sz, 'dark', true);
     uvCtx.strokeStyle = 'rgba(255,255,255,0.24)'; uvCtx.lineWidth = 1.2*dpr; uvCtx.strokeRect(ox, oy, sz, sz);
+    uvCtx.restore();
   }
 
   function updateSyncBadges() {
@@ -4542,7 +5249,60 @@
       if (state.showDiagrams && (!state.mesh.diagramSlots || !state.mesh.diagramSlots.length)) showToast('UVs locked — unlock to re-arrange shapes for 3D diagrams');
     }
   };
-  document.getElementById('btnToggleUV').onclick = (e) => { state.show2DUV = !state.show2DUV; document.getElementById('uvPanel').classList.toggle('hidden', !state.show2DUV); e.currentTarget.classList.toggle('active', state.show2DUV); if (state.show2DUV) requestAnimationFrame(render2DUV); };
+  document.getElementById('ovLabels').onchange = (e) => {
+    state.showAssemblyLabels = e.target.checked;
+    const pngLbl = document.getElementById('pngLabels');
+    if (pngLbl) pngLbl.checked = state.showAssemblyLabels;
+    const lcv = document.getElementById('lassoCanvas');
+    if (!state.showAssemblyLabels && lcv) lcv.getContext('2d').clearRect(0, 0, lcv.width, lcv.height);
+    render2DUV();
+  };
+
+  // ===== Draggable 3D / 2D Split Divider (Touch + Mouse) =====
+  const vpSplitEl = document.getElementById('viewportsSplit');
+  const vp3dEl = document.getElementById('vp3dPanel');
+  const uvPanelEl = document.getElementById('uvPanel');
+  const vpResizerEl = document.getElementById('vpResizer');
+  let splitRatio3D = 0.56;
+  const applySplitRatio = (ratio) => {
+    splitRatio3D = Math.max(0.18, Math.min(0.82, ratio));
+    if (!state.show2DUV) return;
+    vp3dEl.style.flex = `1 1 ${(splitRatio3D * 100).toFixed(1)}%`;
+    uvPanelEl.style.flex = `0 0 ${((1 - splitRatio3D) * 100).toFixed(1)}%`;
+    requestAnimationFrame(render2DUV);
+  };
+  if (vpResizerEl) {
+    let draggingSplit = false;
+    vpResizerEl.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      draggingSplit = true;
+      vpResizerEl.classList.add('dragging');
+      try { vpResizerEl.setPointerCapture(e.pointerId); } catch (_) {}
+    });
+    vpResizerEl.addEventListener('pointermove', (e) => {
+      if (!draggingSplit) return;
+      const r = vpSplitEl.getBoundingClientRect();
+      if (r.width > 40) applySplitRatio((e.clientX - r.left) / r.width);
+    });
+    const endSplitDrag = (e) => {
+      if (!draggingSplit) return;
+      draggingSplit = false;
+      vpResizerEl.classList.remove('dragging');
+      try { vpResizerEl.releasePointerCapture(e.pointerId); } catch (_) {}
+    };
+    vpResizerEl.addEventListener('pointerup', endSplitDrag);
+    vpResizerEl.addEventListener('pointercancel', endSplitDrag);
+    vpResizerEl.addEventListener('dblclick', () => applySplitRatio(0.5));
+  }
+
+  document.getElementById('btnToggleUV').onclick = (e) => {
+    state.show2DUV = !state.show2DUV;
+    uvPanelEl.classList.toggle('hidden', !state.show2DUV);
+    if (vpResizerEl) vpResizerEl.classList.toggle('hidden', !state.show2DUV);
+    e.currentTarget.classList.toggle('active', state.show2DUV);
+    if (state.show2DUV) applySplitRatio(splitRatio3D);
+    else vp3dEl.style.flex = '1 1 100%';
+  };
 
   // ===== Collapsible Docks, Fullscreen 2D+3D Focus Mode & Auto-Hiding Paint Options Popover =====
   const leftDockEl = document.getElementById('leftDock'), rightDockEl = document.getElementById('rightDock'), appRootEl = document.querySelector('.app');
@@ -4586,10 +5346,11 @@
     document.getElementById('btnFocusCanvas').classList.toggle('active', on);
     if (on && !state.show2DUV) {
       state.show2DUV = true;
-      document.getElementById('uvPanel').classList.remove('hidden');
+      uvPanelEl.classList.remove('hidden');
+      if (vpResizerEl) vpResizerEl.classList.remove('hidden');
       document.getElementById('btnToggleUV').classList.add('active');
     }
-    requestAnimationFrame(render2DUV);
+    applySplitRatio(on ? 0.5 : splitRatio3D);
   };
   document.getElementById('btnFocusCanvas').onclick = () => setFocusMode(!appRootEl.classList.contains('focus-mode'));
   document.getElementById('btnExitFocus').onclick = () => setFocusMode(false);
@@ -4629,17 +5390,18 @@
   // Modals & I/O
   const pngModal = document.getElementById('pngModal'), guideModal = document.getElementById('guideModal'), refModal = document.getElementById('refGuideModal');
   const refCanvas = document.getElementById('refSheetCanvas');
-  const drawRefPreview = () => { if (state.mesh) renderReferenceSheetCanvas(refCanvas, state.mesh, state.topo, { width: 1600, height: 1000, bgMode: state.refCfg.bg, showArcs: state.refCfg.showArcs }); };
+  const drawRefPreview = () => { if (state.mesh) renderReferenceSheetCanvas(refCanvas, state.mesh, state.topo, { width: 1600, height: 1000, bgMode: state.refCfg.bg, showArcs: state.refCfg.showArcs, showLabels: state.refCfg.showLabels }); };
   const openRefGuide = () => { drawRefPreview(); refModal.classList.add('open'); };
   document.getElementById('btnRefGuide').onclick = openRefGuide;
   document.getElementById('btnRefGuideStep4').onclick = openRefGuide;
   document.getElementById('btnCloseRef').onclick = () => refModal.classList.remove('open');
+  document.getElementById('refShowLabels').onchange = (e) => { state.refCfg.showLabels = e.target.checked; drawRefPreview(); };
   document.getElementById('refShowArcs').onchange = (e) => { state.refCfg.showArcs = e.target.checked; drawRefPreview(); };
   document.getElementById('refBgBtns').onclick = (e) => { if (!e.target.dataset.bg) return; state.refCfg.bg = e.target.dataset.bg; [...e.currentTarget.children].forEach((b) => b.className = b.dataset.bg === state.refCfg.bg ? 'active' : ''); drawRefPreview(); };
   document.getElementById('btnSaveRefPng').onclick = () => {
     if (!state.mesh) return;
     const rc = document.createElement('canvas');
-    renderReferenceSheetCanvas(rc, state.mesh, state.topo, { width: 3200, height: 2000, bgMode: state.refCfg.bg, showArcs: state.refCfg.showArcs });
+    renderReferenceSheetCanvas(rc, state.mesh, state.topo, { width: 3200, height: 2000, bgMode: state.refCfg.bg, showArcs: state.refCfg.showArcs, showLabels: state.refCfg.showLabels });
     rc.toBlob((blob) => { downloadBlob(blob, `${state.mesh.name}_Reference_Guide.png`); showToast('Saved 3200×2000 Map & Seam Reference PNG'); }, 'image/png');
   };
   document.getElementById('btnRefToUvPng').onclick = () => {
@@ -4774,59 +5536,183 @@
     showToast('Exported 2.5D Peaked Relief OBJ (1:1 UVs)');
   };
 
-  // ===== Slice Plane UI (Unbounded World-Space Floor Cut) =====
+  // ===== Interactive 3D Paper-Plane Slicer, Part Focus Bar & Slice History UI =====
   const slicePanel = document.getElementById('slicePanel');
   const slSliceYEl = document.getElementById('slSliceY'), inpSliceYEl = document.getElementById('inpSliceY');
-  const syncSliceYControls = (val) => {
+  const slSliceXEl = document.getElementById('slSliceX'), slSliceZEl = document.getElementById('slSliceZ');
+  const slSliceYawEl = document.getElementById('slSliceYaw'), slSlicePitchEl = document.getElementById('slSlicePitch'), slSliceRollEl = document.getElementById('slSliceRoll');
+
+  function syncAssemblyUI() {
+    const bar = document.getElementById('partFocusBar');
+    const histWrap = document.getElementById('sliceHistoryWrap');
+    const histList = document.getElementById('sliceHistoryList');
+    const asm = state.assembly;
+    if (!asm) return;
+
+    if (bar) {
+      if (asm.parts.length > 1) {
+        bar.classList.add('visible');
+        bar.innerHTML = '';
+        const mkBtn = (label, active, color, onclick) => {
+          const b = document.createElement('button');
+          b.textContent = label;
+          if (active) b.classList.add('active');
+          if (color) b.style.borderColor = color;
+          b.onclick = onclick;
+          bar.appendChild(b);
+        };
+        mkBtn(`All (${asm.parts.length})`, asm.focusPartId < 0, null, () => focusAssemblyPart(-1));
+        for (const p of asm.parts) {
+          mkBtn(p.label, asm.focusPartId === p.id, p.color, () => focusAssemblyPart(p.id));
+        }
+        mkBtn(asm.joinedPreview ? '💥 Separate' : '🧲 Join View', false, null, () => {
+          asm.joinedPreview = !asm.joinedPreview;
+          syncAssemblyUI();
+        });
+        mkBtn('🔄 Rebuild', false, '#fb923c', () => rebuildAllSlices(false));
+      } else {
+        bar.classList.remove('visible');
+        bar.innerHTML = '';
+      }
+    }
+
+    if (histWrap && histList) {
+      if (asm.slices.length > 0) {
+        histWrap.style.display = 'block';
+        histList.innerHTML = '';
+        for (const sl of asm.slices) {
+          const row = document.createElement('div');
+          row.className = 'slice-item';
+          const tag = document.createElement('span');
+          tag.textContent = `${sl.label} • ${sl.snapToCrease ? 'Crease' : 'Flat'}`;
+          tag.style.color = '#e2e8f0';
+          const btn = document.createElement('button');
+          btn.textContent = '↩ Undo';
+          btn.style.padding = '2px 7px';
+          btn.style.fontSize = '10px';
+          btn.onclick = () => undoSliceById(sl.id, false);
+          row.appendChild(tag);
+          row.appendChild(btn);
+          histList.appendChild(row);
+        }
+      } else {
+        histWrap.style.display = 'none';
+        histList.innerHTML = '';
+      }
+    }
+  }
+
+  const syncSlicePosControls = () => {
     if (!state.mesh) return;
-    const b = getMeshBounds(state.mesh), span = Math.max(1.0, b.hi[1] - b.lo[1]);
-    state.slicePlane.worldY = val;
-    const curMin = +slSliceYEl.min, curMax = +slSliceYEl.max;
-    if (val <= curMin + span * 0.15) slSliceYEl.min = (val - span * 1.25).toFixed(2);
-    if (val >= curMax - span * 0.15) slSliceYEl.max = (val + span * 1.25).toFixed(2);
-    slSliceYEl.value = val.toFixed(2);
-    inpSliceYEl.value = val.toFixed(2);
+    const sp = state.slicePlane;
+    const b = getMeshBounds(state.mesh), span = Math.max(1.0, b.radius * 2.2);
+    const ensureRange = (el, val) => {
+      const cMin = +el.min, cMax = +el.max;
+      if (val <= cMin + span * 0.15) el.min = (val - span * 1.25).toFixed(2);
+      if (val >= cMax - span * 0.15) el.max = (val + span * 1.25).toFixed(2);
+      el.value = val.toFixed(2);
+    };
+    ensureRange(slSliceXEl, sp.worldX ?? b.center[0]);
+    ensureRange(slSliceYEl, sp.worldY ?? b.center[1]);
+    ensureRange(slSliceZEl, sp.worldZ ?? b.center[2]);
+    inpSliceYEl.value = (sp.worldY ?? b.center[1]).toFixed(2);
+    document.getElementById('lblSliceX').textContent = (sp.worldX ?? b.center[0]).toFixed(2);
+    document.getElementById('lblSliceZ').textContent = (sp.worldZ ?? b.center[2]).toFixed(2);
+    slSliceYawEl.value = sp.yawDeg; document.getElementById('lblSliceYaw').textContent = `${sp.yawDeg}°`;
+    slSlicePitchEl.value = sp.pitchDeg; document.getElementById('lblSlicePitch').textContent = `${sp.pitchDeg}°`;
+    slSliceRollEl.value = sp.rollDeg; document.getElementById('lblSliceRoll').textContent = `${sp.rollDeg}°`;
+    document.getElementById('chkSliceCreaseSnap').checked = sp.snapToCrease;
     uploadLineBuffers();
   };
+
+  const centerSliceOnTarget = () => {
+    if (!state.mesh) return;
+    const fp = (state.assembly && state.assembly.focusPartId >= 0) ? state.assembly.parts[state.assembly.focusPartId] : null;
+    const b = fp ? getMeshBounds(fp.mesh) : getMeshBounds(state.mesh);
+    const off = fp ? getPartExplodeOffset(fp) : [0, 0, 0];
+    const ctr = add3(b.center, off);
+    state.slicePlane.worldX = ctr[0];
+    state.slicePlane.worldY = ctr[1];
+    state.slicePlane.worldZ = ctr[2];
+    const span = Math.max(0.8, b.radius * 2.4);
+    for (const [el, c] of [[slSliceXEl, ctr[0]], [slSliceYEl, ctr[1]], [slSliceZEl, ctr[2]]]) {
+      el.min = (c - span).toFixed(2); el.max = (c + span).toFixed(2);
+    }
+    syncSlicePosControls();
+  };
+
   const openSlicePanel = () => {
     if (!state.mesh) return;
-    const b = getMeshBounds(state.mesh), span = Math.max(0.5, b.hi[1] - b.lo[1]);
     state.slicePlane.active = true;
-    if (state.slicePlane.worldY === null || !Number.isFinite(state.slicePlane.worldY)) {
-      state.slicePlane.worldY = b.lo[1] + span * 0.18;
-    }
-    slSliceYEl.min = (Math.min(b.lo[1], state.slicePlane.worldY) - span * 1.5).toFixed(2);
-    slSliceYEl.max = (Math.max(b.hi[1], state.slicePlane.worldY) + span * 1.5).toFixed(2);
     slicePanel.style.display = 'flex';
-    syncSliceYControls(state.slicePlane.worldY);
-    document.getElementById('slSliceRoll').value = state.slicePlane.rollDeg;
-    document.getElementById('lblSliceRoll').textContent = `${state.slicePlane.rollDeg}°`;
-    document.getElementById('slSlicePitch').value = state.slicePlane.pitchDeg;
-    document.getElementById('lblSlicePitch').textContent = `${state.slicePlane.pitchDeg}°`;
+    document.getElementById('btnTopSlice').classList.add('active');
+    if (state.slicePlane.worldY === null || !Number.isFinite(state.slicePlane.worldY)) {
+      centerSliceOnTarget();
+    } else {
+      syncSlicePosControls();
+    }
+    syncAssemblyUI();
   };
+  const closeSlicePanel = () => {
+    state.slicePlane.active = false;
+    slicePanel.style.display = 'none';
+    document.getElementById('btnTopSlice').classList.remove('active');
+    uploadLineBuffers();
+  };
+  const toggleSlicePanel = () => { if (state.slicePlane.active) closeSlicePanel(); else openSlicePanel(); };
+
+  document.getElementById('btnTopSlice').onclick = toggleSlicePanel;
+  document.getElementById('btnFocusSlice').onclick = toggleSlicePanel;
   document.getElementById('btnOpenSlice').onclick = openSlicePanel;
   document.getElementById('btnOpenSliceStep3').onclick = openSlicePanel;
-  document.getElementById('btnSliceCancel').onclick = () => { state.slicePlane.active = false; slicePanel.style.display = 'none'; uploadLineBuffers(); };
-  slSliceYEl.oninput = (e) => syncSliceYControls(+e.target.value);
-  inpSliceYEl.onchange = (e) => { const v = parseFloat(e.target.value); if (Number.isFinite(v)) syncSliceYControls(v); };
-  document.getElementById('btnSliceDownBig').onclick = () => syncSliceYControls((state.slicePlane.worldY ?? 0) - 0.5);
-  document.getElementById('btnSliceDownSm').onclick = () => syncSliceYControls((state.slicePlane.worldY ?? 0) - 0.05);
-  document.getElementById('btnSliceUpSm').onclick = () => syncSliceYControls((state.slicePlane.worldY ?? 0) + 0.05);
-  document.getElementById('btnSliceUpBig').onclick = () => syncSliceYControls((state.slicePlane.worldY ?? 0) + 0.5);
-  document.getElementById('btnSliceBot').onclick = () => { if (!state.mesh) return; const b = getMeshBounds(state.mesh); syncSliceYControls(b.lo[1]); };
-  document.getElementById('slSliceRoll').oninput = (e) => { state.slicePlane.rollDeg = +e.target.value; document.getElementById('lblSliceRoll').textContent = `${state.slicePlane.rollDeg}°`; uploadLineBuffers(); };
-  document.getElementById('slSlicePitch').oninput = (e) => { state.slicePlane.pitchDeg = +e.target.value; document.getElementById('lblSlicePitch').textContent = `${state.slicePlane.pitchDeg}°`; uploadLineBuffers(); };
-  document.getElementById('btnSliceFlip').onclick = () => { state.slicePlane.flip = !state.slicePlane.flip; uploadLineBuffers(); showToast('Flipped slice side (kept side points along green arrow)'); };
+  document.getElementById('btnSliceCancel').onclick = closeSlicePanel;
+
+  slSliceXEl.oninput = (e) => { state.slicePlane.worldX = +e.target.value; syncSlicePosControls(); };
+  slSliceYEl.oninput = (e) => { state.slicePlane.worldY = +e.target.value; syncSlicePosControls(); };
+  slSliceZEl.oninput = (e) => { state.slicePlane.worldZ = +e.target.value; syncSlicePosControls(); };
+  inpSliceYEl.onchange = (e) => { const v = parseFloat(e.target.value); if (Number.isFinite(v)) { state.slicePlane.worldY = v; syncSlicePosControls(); } };
+
+  const nudgeSliceAlongNormal = (delta) => {
+    const sp = getActiveSlicePlane(state.mesh); if (!sp) return;
+    state.slicePlane.worldX = sp.point[0] + sp.normal[0] * delta;
+    state.slicePlane.worldY = sp.point[1] + sp.normal[1] * delta;
+    state.slicePlane.worldZ = sp.point[2] + sp.normal[2] * delta;
+    syncSlicePosControls();
+  };
+  document.getElementById('btnSliceDownBig').onclick = () => nudgeSliceAlongNormal(-0.5);
+  document.getElementById('btnSliceDownSm').onclick = () => nudgeSliceAlongNormal(-0.05);
+  document.getElementById('btnSliceUpSm').onclick = () => nudgeSliceAlongNormal(0.05);
+  document.getElementById('btnSliceUpBig').onclick = () => nudgeSliceAlongNormal(0.5);
+  document.getElementById('btnSliceBot').onclick = centerSliceOnTarget;
+
+  slSliceYawEl.oninput = (e) => { state.slicePlane.yawDeg = +e.target.value; syncSlicePosControls(); };
+  slSlicePitchEl.oninput = (e) => { state.slicePlane.pitchDeg = +e.target.value; syncSlicePosControls(); };
+  slSliceRollEl.oninput = (e) => { state.slicePlane.rollDeg = +e.target.value; syncSlicePosControls(); };
+  document.getElementById('btnSlicePresetH').onclick = () => { state.slicePlane.yawDeg = 0; state.slicePlane.pitchDeg = 0; state.slicePlane.rollDeg = 0; syncSlicePosControls(); };
+  document.getElementById('btnSlicePresetVX').onclick = () => { state.slicePlane.yawDeg = 0; state.slicePlane.pitchDeg = 0; state.slicePlane.rollDeg = 90; syncSlicePosControls(); };
+  document.getElementById('btnSlicePresetVZ').onclick = () => { state.slicePlane.yawDeg = 0; state.slicePlane.pitchDeg = 90; state.slicePlane.rollDeg = 0; syncSlicePosControls(); };
+  document.getElementById('btnSlicePresetD').onclick = () => { state.slicePlane.yawDeg = 35; state.slicePlane.pitchDeg = 45; state.slicePlane.rollDeg = 0; syncSlicePosControls(); };
+  document.getElementById('chkSliceCreaseSnap').onchange = (e) => { state.slicePlane.snapToCrease = e.target.checked; uploadLineBuffers(); showToast(e.target.checked ? 'Auto Node / Bend Snap ON (hugs folds & vertices)' : 'Exact Flat Plane Cut'); };
+  document.getElementById('btnSliceFlip').onclick = () => { state.slicePlane.flip = !state.slicePlane.flip; uploadLineBuffers(); showToast('Flipped sheet normal direction'); };
+
+  document.getElementById('btnSliceSplit').onclick = () => {
+    if (!state.mesh) return;
+    if (state.mesh.lockedChecksum) { showToast('Unlock UVs first to slice 3D mesh.'); return; }
+    const sp = getActiveSlicePlane(state.mesh); if (!sp) return;
+    applyPaperSlice(sp.point, sp.normal, state.slicePlane.snapToCrease);
+  };
+  document.getElementById('btnSliceRebuild').onclick = () => rebuildAllSlices(false);
+
   document.getElementById('btnSliceApply').onclick = () => {
     if (!state.mesh) return;
     if (state.mesh.lockedChecksum) { showToast('Unlock UVs first to slice 3D mesh.'); return; }
     const sp = getActiveSlicePlane(state.mesh);
     if (!sp) return;
     const sliced = sliceMeshByPlane(state.mesh, sp.point, sp.normal);
-    if (!sliced) { showToast('Cutting plane did not intersect mesh — adjust Height or Tilt'); return; }
-    state.slicePlane.active = false; state.slicePlane.worldY = null; slicePanel.style.display = 'none';
+    if (!sliced) { showToast('Cutting plane did not intersect mesh — adjust Position or Angle'); return; }
+    closeSlicePanel(); state.slicePlane.worldY = null;
     loadAndSolveMesh(sliced, false);
-    showToast(`Sliced & capped flat! (${sliced.triangles.length} tris)`);
+    showToast(`Floor cut & capped flat! (${sliced.triangles.length} tris)`);
   };
 
   // ===== Phase 5: Mesh Resolution, Subdivision, Decimation & Smoothing UI =====
@@ -5723,18 +6609,21 @@
     btnTouchMod.addEventListener('pointerleave', releaseTouchMod);
   }
 
-  // ===== Raycast (Morph-Aware: Works at 0%, 25%, 50%, 75%, 100% Wrap Progress!) =====
-  function getEasedMorph() { const m = state.morph; return m * m * (3 - 2 * m); }
-  function getMorphedTriVerts(m, ti, em) {
+  // ===== Raycast (3-Stage Morph & Part-Explode Aware: Works Whole, Separated, Focused, or Flat!) =====
+  function getEasedMorph() { return getEffectiveMorphStages().flattenFactor; }
+  function getMorphedTriVerts(m, ti, em, explodeFactor = 0, partOffsets = null) {
     const [i0, i1, i2] = m.triangles[ti];
-    if (em <= 1e-4) return [m.positions[i0], m.positions[i1], m.positions[i2]];
+    const pid = m.partIDs ? m.partIDs[ti] : 0;
+    const off = (partOffsets && explodeFactor > 1e-4) ? scale3(partOffsets.get(pid) || [0, 0, 0], explodeFactor) : [0, 0, 0];
+    const p0 = add3(m.positions[i0], off), p1 = add3(m.positions[i1], off), p2 = add3(m.positions[i2], off);
+    if (em <= 1e-4) return [p0, p1, p2];
     const flatScale = 3.2, b = ti * 6, zb = ti * 3;
     const hasPeaks = Boolean(m.peakReliefPct > 0 && m.cornerPeakZ && m.cornerPeakZ.length === m.triangles.length * 3);
     const lerp3 = (p, f) => [p[0] + (f[0] - p[0]) * em, p[1] + (f[1] - p[1]) * em, p[2] + (f[2] - p[2]) * em];
     const f0 = [(m.cornerUVs[b] - 0.5) * flatScale, (m.cornerUVs[b + 1] - 0.5) * flatScale, hasPeaks ? m.cornerPeakZ[zb] * flatScale : 0];
     const f1 = [(m.cornerUVs[b + 2] - 0.5) * flatScale, (m.cornerUVs[b + 3] - 0.5) * flatScale, hasPeaks ? m.cornerPeakZ[zb + 1] * flatScale : 0];
     const f2 = [(m.cornerUVs[b + 4] - 0.5) * flatScale, (m.cornerUVs[b + 5] - 0.5) * flatScale, hasPeaks ? m.cornerPeakZ[zb + 2] * flatScale : 0];
-    return [lerp3(m.positions[i0], f0), lerp3(m.positions[i1], f1), lerp3(m.positions[i2], f2)];
+    return [lerp3(p0, f0), lerp3(p1, f1), lerp3(p2, f2)];
   }
   function raycast3D(clientX, clientY) {
     const m = state.pendingPreview ? state.pendingPreview.prevMesh : state.mesh; if (!m) return null;
@@ -5742,11 +6631,14 @@
     const { mvp } = getMats(), invMVP = invert4(mvp); if (!invMVP) return null;
     const unproj = (z) => { const x=invMVP[0]*ndcX+invMVP[4]*ndcY+invMVP[8]*z+invMVP[12], y=invMVP[1]*ndcX+invMVP[5]*ndcY+invMVP[9]*z+invMVP[13], pz=invMVP[2]*ndcX+invMVP[6]*ndcY+invMVP[10]*z+invMVP[14], w=invMVP[3]*ndcX+invMVP[7]*ndcY+invMVP[11]*z+invMVP[15]; return [x/w,y/w,pz/w]; };
     const orig = unproj(-1), dir = norm3(sub3(unproj(1), orig));
-    const em = getEasedMorph();
+    const { explodeFactor, flattenFactor } = getEffectiveMorphStages();
+    const partOffsets = getPartOffsetsById();
+    const focusPid = (state.assembly && state.assembly.focusPartId >= 0) ? state.assembly.focusPartId : -1;
     let bestT = Infinity, bestHit = null;
     for (let ti = 0; ti < m.triangles.length; ti++) {
+      if (focusPid >= 0 && m.partIDs && m.partIDs[ti] !== focusPid) continue;
       const [i0,i1,i2] = m.triangles[ti];
-      const [v0,v1,v2] = getMorphedTriVerts(m, ti, em);
+      const [v0,v1,v2] = getMorphedTriVerts(m, ti, flattenFactor, explodeFactor, partOffsets);
       const e1=sub3(v1,v0), e2=sub3(v2,v0), h=cross3(dir,e2), a=dot3(e1,h); if (Math.abs(a)<1e-7) continue;
       const f=1/a, s=sub3(orig,v0), u=f*dot3(s,h); if (u<0||u>1) continue;
       const q=cross3(s,e1), v=f*dot3(dir,q); if (v<0||u+v>1) continue;
@@ -6461,18 +7353,55 @@
   uvCanvas.addEventListener('pointerup', () => { uvDrag = null; uvRelaxing = false; uvPainting = false; });
   uvCanvas.addEventListener('pointercancel', () => { uvDrag = null; uvRelaxing = false; uvPainting = false; });
 
-  // ===== Render Loop (Including Wrap <-> Unwrap Animation) =====
+  // ===== Render Loop (Including 3-Stage Whole -> Separate -> Flatten & Animated Slice Rejoin) =====
   let lastFrameTime = performance.now();
   function render(t) {
     const dt = Math.min(0.05, (t - lastFrameTime) * 0.001); lastFrameTime = t;
+
+    // Animate individual slice separation / rejoin
+    if (state.assembly && state.assembly.slices.length > 0) {
+      let sepChanged = false, anyRemoved = false;
+      for (const sl of state.assembly.slices) {
+        if (Math.abs(sl.curSep - sl.targetSep) > 0.004) {
+          const step = Math.min(1, dt * 4.2);
+          sl.curSep += (sl.targetSep - sl.curSep) * step;
+          if (Math.abs(sl.curSep - sl.targetSep) <= 0.015) sl.curSep = sl.targetSep;
+          sepChanged = true;
+        }
+        if (sl.pendingRemove && sl.curSep <= 0.015) anyRemoved = true;
+      }
+      if (anyRemoved) {
+        if (state.assembly.rebuilding) {
+          const allDone = state.assembly.slices.every((s) => s.curSep <= 0.015);
+          if (allDone) {
+            state.assembly.slices = [];
+            state.assembly.rebuilding = false;
+            state.assembly.focusPartId = -1;
+            recomputeAssemblyFromSlices(-1);
+            showToast('Model rebuilt into whole mesh!');
+          } else if (sepChanged) {
+            refreshExplodeBuffersOnly();
+          }
+        } else {
+          state.assembly.slices = state.assembly.slices.filter((s) => !(s.pendingRemove && s.curSep <= 0.015));
+          recomputeAssemblyFromSlices(-1);
+        }
+      } else if (sepChanged) {
+        refreshExplodeBuffersOnly();
+      }
+    }
+
     if (state.animPlaying) {
-      state.morph += state.animDir * dt * 0.65;
-      if (state.morph >= 1) { state.morph = 1; state.animPlaying = false; btnAnim.textContent = '▶ Animate Wrap'; }
-      else if (state.morph <= 0) { state.morph = 0; state.animPlaying = false; btnAnim.textContent = '▶ Animate Unwrap'; }
+      const hasSlices = state.assembly && state.assembly.slices.length > 0;
+      state.morph += state.animDir * dt * (hasSlices ? 0.42 : 0.65);
+      if (state.morph >= 1) { state.morph = 1; state.animPlaying = false; btnAnim.textContent = '▶ Wrap'; }
+      else if (state.morph <= 0) { state.morph = 0; state.animPlaying = false; btnAnim.textContent = '▶ Unwrap'; }
       const pct = Math.round(state.morph * 100);
       slMorph.value = pct; lblMorph.textContent = `${pct}%`;
     }
-    const easedMorph = state.morph * state.morph * (3 - 2 * state.morph);
+    const { explodeFactor, flattenFactor, stageLabel } = getEffectiveMorphStages();
+    const stageEl = document.getElementById('lblMorphStage');
+    if (stageEl && stageEl.textContent !== stageLabel) stageEl.textContent = stageLabel;
 
     const dpr = Math.min(2, window.devicePixelRatio || 1), rect = canvas.getBoundingClientRect();
     const w = Math.max(10, Math.floor(rect.width*dpr)), h = Math.max(10, Math.floor(rect.height*dpr));
@@ -6482,9 +7411,10 @@
     if (meshBuf.count > 0) {
       const { mv, mvp } = getMats(); gl.useProgram(progMesh);
       const bindAttr = (name, buf, size) => { const loc = gl.getAttribLocation(progMesh, name); if (loc < 0) return; gl.bindBuffer(gl.ARRAY_BUFFER, buf); gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, size, gl.FLOAT, false, 0, 0); };
-      bindAttr('aPos',meshBuf.pos,3); bindAttr('aFlatPos',meshBuf.flat,3); bindAttr('aNorm',meshBuf.norm,3); bindAttr('aFlatNorm',meshBuf.flatNorm,3); bindAttr('aUV',meshBuf.uv,2); bindAttr('aBary',meshBuf.bary,3); bindAttr('aCls',meshBuf.cls,1); bindAttr('aStretch',meshBuf.str,1); bindAttr('aHi',meshBuf.hi,1);
+      bindAttr('aPos',meshBuf.pos,3); bindAttr('aExplode',meshBuf.explode,3); bindAttr('aFlatPos',meshBuf.flat,3); bindAttr('aNorm',meshBuf.norm,3); bindAttr('aFlatNorm',meshBuf.flatNorm,3); bindAttr('aUV',meshBuf.uv,2); bindAttr('aBary',meshBuf.bary,3); bindAttr('aCls',meshBuf.cls,1); bindAttr('aStretch',meshBuf.str,1); bindAttr('aHi',meshBuf.hi,1);
       gl.uniformMatrix4fv(gl.getUniformLocation(progMesh,'uMVP'),false,mvp); gl.uniformMatrix4fv(gl.getUniformLocation(progMesh,'uMV'),false,mv);
-      gl.uniform1f(gl.getUniformLocation(progMesh,'uMorph'), easedMorph);
+      gl.uniform1f(gl.getUniformLocation(progMesh,'uMorph'), flattenFactor);
+      gl.uniform1f(gl.getUniformLocation(progMesh,'uExplode'), explodeFactor);
       gl.uniform4f(gl.getUniformLocation(progMesh,'uFlags'), document.getElementById('ovHeat').checked?1:0, document.getElementById('ovWire').checked?1:0, document.getElementById('ovTex').checked?1:0, document.getElementById('ovVal').checked?1:0);
       gl.uniform1f(gl.getUniformLocation(progMesh,'uTime'), t*0.001);
       gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, gpuTex); gl.uniform1i(gl.getUniformLocation(progMesh,'uTex'), 0);
@@ -6492,10 +7422,62 @@
       if (lineBuf.count > 0) {
         gl.useProgram(progLine);
         const bindL = (name, buf, size) => { const loc = gl.getAttribLocation(progLine, name); if (loc < 0) return; gl.bindBuffer(gl.ARRAY_BUFFER, buf); gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, size, gl.FLOAT, false, 0, 0); };
-        bindL('aPos',lineBuf.pos,3); bindL('aFlatPos',lineBuf.flat,3); bindL('aCol',lineBuf.col,3);
+        bindL('aPos',lineBuf.pos,3); bindL('aExplode',lineBuf.explode,3); bindL('aFlatPos',lineBuf.flat,3); bindL('aCol',lineBuf.col,3);
         gl.uniformMatrix4fv(gl.getUniformLocation(progLine,'uMVP'),false,mvp);
-        gl.uniform1f(gl.getUniformLocation(progLine,'uMorph'), easedMorph);
+        gl.uniform1f(gl.getUniformLocation(progLine,'uMorph'), flattenFactor);
+        gl.uniform1f(gl.getUniformLocation(progLine,'uExplode'), explodeFactor);
         gl.drawArrays(gl.LINES, 0, lineBuf.count);
+      }
+      // Semi-transparent 3D "Sheet of Paper" cutting plane
+      if (state.slicePlane.active && sheetBuf.count > 0 && flattenFactor < 0.05) {
+        gl.enable(gl.BLEND);
+        gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+        gl.depthMask(false);
+        gl.useProgram(progSheet);
+        const pLoc = gl.getAttribLocation(progSheet, 'aPos');
+        const uvLoc = gl.getAttribLocation(progSheet, 'aUV');
+        gl.bindBuffer(gl.ARRAY_BUFFER, sheetBuf.pos); gl.enableVertexAttribArray(pLoc); gl.vertexAttribPointer(pLoc, 3, gl.FLOAT, false, 0, 0);
+        gl.bindBuffer(gl.ARRAY_BUFFER, sheetBuf.uv); gl.enableVertexAttribArray(uvLoc); gl.vertexAttribPointer(uvLoc, 2, gl.FLOAT, false, 0, 0);
+        gl.uniformMatrix4fv(gl.getUniformLocation(progSheet, 'uMVP'), false, mvp);
+        const sc = state.slicePlane.snapToCrease ? [0.18, 0.88, 0.74, 0.24] : [0.35, 0.72, 1.0, 0.24];
+        gl.uniform4f(gl.getUniformLocation(progSheet, 'uColor'), sc[0], sc[1], sc[2], sc[3]);
+        gl.drawArrays(gl.TRIANGLES, 0, sheetBuf.count);
+        gl.depthMask(true);
+        gl.disable(gl.BLEND);
+      }
+      // Optional 3D part labels overlay (P1, P2...) when multiple sliced parts exist
+      if (state.showAssemblyLabels && state.assembly && state.assembly.parts.length > 1 && flattenFactor < 0.5 && !(state.tool && (state.tool.id === 'addNode' || state.tool.id === 'delNode'))) {
+        const lcv = document.getElementById('lassoCanvas');
+        if (lcv && !lassoPts.length) {
+          const lctx = lcv.getContext('2d');
+          const cw = Math.max(10, Math.floor(rect.width)), ch = Math.max(10, Math.floor(rect.height));
+          if (lcv.width !== cw || lcv.height !== ch) { lcv.width = cw; lcv.height = ch; }
+          lctx.clearRect(0, 0, cw, ch);
+          for (const part of state.assembly.parts) {
+            if (state.assembly.focusPartId >= 0 && state.assembly.focusPartId !== part.id) continue;
+            const pb = getMeshBounds(part.mesh);
+            const off = scale3(getPartExplodeOffset(part), explodeFactor);
+            const wp = add3(pb.center, off);
+            const clipX = mvp[0]*wp[0] + mvp[4]*wp[1] + mvp[8]*wp[2] + mvp[12];
+            const clipY = mvp[1]*wp[0] + mvp[5]*wp[1] + mvp[9]*wp[2] + mvp[13];
+            const clipW = mvp[3]*wp[0] + mvp[7]*wp[1] + mvp[11]*wp[2] + mvp[15];
+            if (clipW <= 0.05) continue;
+            const sx = (clipX / clipW * 0.5 + 0.5) * cw;
+            const sy = (1 - (clipY / clipW * 0.5 + 0.5)) * ch;
+            lctx.save();
+            lctx.fillStyle = 'rgba(15,23,42,0.84)';
+            lctx.strokeStyle = part.color;
+            lctx.lineWidth = 1.6;
+            lctx.beginPath();
+            lctx.roundRect ? lctx.roundRect(sx - 16, sy - 11, 32, 22, 6) : lctx.rect(sx - 16, sy - 11, 32, 22);
+            lctx.fill(); lctx.stroke();
+            lctx.fillStyle = '#f8fafc';
+            lctx.font = '700 11px system-ui,sans-serif';
+            lctx.textAlign = 'center'; lctx.textBaseline = 'middle';
+            lctx.fillText(part.label, sx, sy);
+            lctx.restore();
+          }
+        }
       }
     }
     requestAnimationFrame(render);

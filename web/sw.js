@@ -1,4 +1,4 @@
-const CACHE = 'quadwrap-v5';
+const CACHE = 'quadwrap-v6';
 const ASSETS = ['./', './index.html', './default_model.js', './manifest.json', './icon.svg'];
 
 self.addEventListener('install', (e) => {
