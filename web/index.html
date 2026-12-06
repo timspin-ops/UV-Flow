@@ -370,6 +370,7 @@
 
         <div class="row-btns">
           <button id="btnRewrap" data-help="Re-runs the flattener on your current seam cuts.">🔄 Re-Wrap</button>
+          <button id="btnSmoothSeams2" class="indigo" data-help="Smooths jagged seam lines by gently sliding seam vertices along the 3D surface into clean, uniform lines!">〰️ Smooth Seams</button>
           <button id="btnClearSeams" data-help="Removes all cuts so you can draw your own.">🧹 Clear Seams</button>
         </div>
       </div>
@@ -377,7 +378,10 @@
       <!-- STEP 3 -->
       <div class="wiz-card" data-pane="3" style="display:none;">
         <div class="sec-title">Step 3: Seams, Paint &amp; Nodes</div>
-        <button id="btnAutoFix" class="fix" data-help="Finds the worst red limb/area and previews adding a hidden seam cut to turn it Green.">🩹 Auto-Fix Red Spot</button>
+        <div class="row-btns" style="gap:4px;">
+          <button id="btnAutoFix" class="fix" data-help="Finds the worst red limb/area and previews adding a hidden seam cut to turn it Green.">🩹 Auto-Fix</button>
+          <button id="btnSmoothSeams3" class="indigo" data-help="Slides vertices along active orange seams into clean, straight, uniform lines (Undoable)!">〰️ Smooth Seams</button>
+        </div>
 
         <div class="slider-row">
           <div class="slider-head"><span>Smooth / Relax Stretch</span><span id="lblRelax" style="color:var(--accent);">70%</span></div>
@@ -867,7 +871,7 @@
 (() => {
   'use strict';
   if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
-    navigator.serviceWorker.register('./sw.js?v=14').then((reg) => reg.update()).catch(() => {});
+    navigator.serviceWorker.register('./sw.js?v=16').then((reg) => reg.update()).catch(() => {});
     let swRefreshed = false;
     navigator.serviceWorker.addEventListener('controllerchange', () => {
       if (!swRefreshed) { swRefreshed = true; location.reload(); }
@@ -3208,6 +3212,13 @@
       return x;
     };
 
+    // Precompute vertex -> incident local triangles for fast per-vertex safe fallback (frees boundary from circle!)
+    const v2lt = Array.from({ length: vc }, () => []);
+    for (let ti = 0; ti < tc; ti++) {
+      const [a, b, c] = island.localTris[ti];
+      v2lt[a].push(ti); v2lt[b].push(ti); v2lt[c].push(ti);
+    }
+
     let uArr = Float64Array.from(uvs.map((u) => u[0])), vArr = Float64Array.from(uvs.map((u) => u[1]));
     for (let it = 0; it < iters; it++) {
       const rhsU = new Float64Array(vc), rhsV = new Float64Array(vc);
@@ -3227,9 +3238,9 @@
       rhsU[pinA]+=uArr[pinA]; rhsV[pinA]+=vArr[pinA];
       const tU = solveLap(rhsU, uArr), tV = solveLap(rhsV, vArr);
 
-      // Global backtracking line search: takes the largest safe alpha keeping strictly 0 flips!
+      // 1. Try fast global line search first
       let accepted = false;
-      for (const alpha of [1.0, 0.5, 0.25, 0.125, 0.06]) {
+      for (const alpha of [1.0, 0.5, 0.25]) {
         let flips = 0;
         for (let ti = 0; ti < tc; ti++) {
           const [a, b, c] = island.localTris[ti];
@@ -3243,7 +3254,27 @@
           accepted = true; break;
         }
       }
-      if (!accepted) break;
+      // 2. Per-Vertex Safe Free-Boundary Relaxation: never let 1 tight toe triangle trap the whole dinosaur in a circle!
+      if (!accepted) {
+        let movedAny = 0;
+        for (let i = 0; i < vc; i++) {
+          const du = tU[i] - uArr[i], dv = tV[i] - vArr[i];
+          if (du*du + dv*dv < 1e-14) continue;
+          const inc = v2lt[i];
+          const ou = uArr[i], ov = vArr[i];
+          for (const aStep of [0.85, 0.45, 0.2, 0.08]) {
+            uArr[i] = ou + du * aStep; vArr[i] = ov + dv * aStep;
+            let ok = true;
+            for (let k = 0; k < inc.length; k++) {
+              const [a, b, c] = island.localTris[inc[k]];
+              if ((uArr[b]-uArr[a])*(vArr[c]-vArr[a]) - (vArr[b]-vArr[a])*(uArr[c]-uArr[a]) <= 1e-11) { ok = false; break; }
+            }
+            if (ok) { movedAny++; break; }
+            uArr[i] = ou; vArr[i] = ov;
+          }
+        }
+        if (movedAny === 0) break;
+      }
     }
     for (let i = 0; i < vc; i++) uvs[i] = [uArr[i], vArr[i]];
   }
@@ -3757,9 +3788,34 @@
       }
     }
 
-    // Baseline zero-foldover organic solver (LSCM -> Tutte Convex fallback + Safe Global ARAP + upright align)
+    // Baseline zero-foldover organic solver: Free-Boundary Natural Pelt (LSCM + Local Flip Untangler -> ARAP)
+    // Only falls back to circular Tutte if LSCM genuinely collapses (> 4% flips), so dinosaurs unwrap as animal pelts, NOT circles!
     let stdUV = solveIslandLSCMAndARAP(mesh, island, loops, fast);
-    if (countIslandFlips(island.localTris, stdUV) > 0) stdUV = solveTutteConvex(mesh, island, loops);
+    let lscmFlips = countIslandFlips(island.localTris, stdUV);
+    if (lscmFlips > 0 && lscmFlips <= Math.max(12, Math.floor(island.localTris.length * 0.05))) {
+      // Locally untangle the few pinched toe/jaw triangles without throwing away the natural animal-pelt silhouette!
+      const bndSet = new Set(); loops.forEach((l) => l.forEach((v) => bndSet.add(v)));
+      const adjV = Array.from({ length: island.l2g.length }, () => []);
+      for (const [a, b, c] of island.localTris) { adjV[a].push(b, c); adjV[b].push(a, c); adjV[c].push(a, b); }
+      for (let pass = 0; pass < 10 && lscmFlips > 0; pass++) {
+        const badVerts = new Set();
+        for (const [a, b, c] of island.localTris) {
+          if ((stdUV[b][0]-stdUV[a][0])*(stdUV[c][1]-stdUV[a][1]) - (stdUV[b][1]-stdUV[a][1])*(stdUV[c][0]-stdUV[a][0]) <= 1e-11) {
+            badVerts.add(a); badVerts.add(b); badVerts.add(c);
+          }
+        }
+        for (const vi of badVerts) {
+          if (bndSet.has(vi) || !adjV[vi].length) continue;
+          let sx = 0, sy = 0;
+          for (const nb of adjV[vi]) { sx += stdUV[nb][0]; sy += stdUV[nb][1]; }
+          stdUV[vi] = [sx / adjV[vi].length, sy / adjV[vi].length];
+        }
+        lscmFlips = countIslandFlips(island.localTris, stdUV);
+      }
+    }
+    if (lscmFlips > 0) {
+      stdUV = solveTutteConvex(mesh, island, loops);
+    }
     runSafeGlobalARAP(mesh, island, stdUV, relaxPercent, fast);
     alignIslandUpright(mesh, island, stdUV, [0, 1, 0]);
     island._shapeInfo = { type: 'Organic', confidence: 1.0, usedPrimitive: false };
@@ -4400,6 +4456,213 @@
     return { name: `${perPartBudget === 1 ? 'Clean Belly Slit' : names[v]} (${finalIsls.length} pcs)`, seams };
   }
 
+  function deZigzagSeamEdges(mesh, topo, seams) {
+    // Topological de-zigzag: eliminates 1-triangle sawtooth detours along seams for cleaner straighter lines!
+    for (let pass = 0; pass < 3; pass++) {
+      let changed = 0;
+      const seamDeg = new Map();
+      for (const ek of seams) {
+        const [u, v] = parseEdge(ek);
+        seamDeg.set(u, (seamDeg.get(u) || 0) + 1);
+        seamDeg.set(v, (seamDeg.get(v) || 0) + 1);
+      }
+      for (let ti = 0; ti < mesh.triangles.length; ti++) {
+        if (mesh.capFlags && mesh.capFlags[ti]) continue;
+        const [a, b, c] = mesh.triangles[ti];
+        const eAB = edgeKey(a, b), eBC = edgeKey(b, c), eCA = edgeKey(c, a);
+        const sAB = seams.has(eAB), sBC = seams.has(eBC), sCA = seams.has(eCA);
+        if ((sAB ? 1 : 0) + (sBC ? 1 : 0) + (sCA ? 1 : 0) !== 2) continue;
+        // Find the detour apex vertex (shared by the 2 seam edges) and the straighter shortcut edge
+        let apex = -1, e1 = '', e2 = '', eShort = '';
+        if (sAB && sBC) { apex = b; e1 = eAB; e2 = eBC; eShort = eCA; }
+        else if (sBC && sCA) { apex = c; e1 = eBC; e2 = eCA; eShort = eAB; }
+        else { apex = a; e1 = eCA; e2 = eAB; eShort = eBC; }
+        if ((seamDeg.get(apex) || 0) !== 2) continue; // Don't disturb seam junctions
+        const [u1, v1] = parseEdge(e1), [u2, v2] = parseEdge(e2), [us, vs] = parseEdge(eShort);
+        const lDetour = len3(sub3(mesh.positions[v1], mesh.positions[u1])) + len3(sub3(mesh.positions[v2], mesh.positions[u2]));
+        const lShort = len3(sub3(mesh.positions[vs], mesh.positions[us]));
+        if (lShort < lDetour * 0.88) {
+          seams.delete(e1); seams.delete(e2); seams.add(eShort);
+          seamDeg.set(apex, 0);
+          changed++;
+        }
+      }
+      if (!changed) break;
+    }
+    return seams;
+  }
+
+  function detectAnatomicalCharacterSeams(mesh, topo, maxPieces) {
+    // Intelligent anatomical detector: finds protruding Head, Neck, Tail, Arms & Legs via geodesic protrusion + joint-collar girth analysis!
+    const vc = mesh.positions.length, tc = mesh.triangles.length;
+    if (vc < 180 || maxPieces < 2) return null;
+    const adj = Array.from({ length: vc }, () => []);
+    const extVerts = new Set();
+    for (let ti = 0; ti < tc; ti++) {
+      if (mesh.capFlags && mesh.capFlags[ti]) continue;
+      const [a, b, c] = mesh.triangles[ti];
+      extVerts.add(a); extVerts.add(b); extVerts.add(c);
+      adj[a].push(b, c); adj[b].push(a, c); adj[c].push(a, b);
+    }
+    for (let i = 0; i < vc; i++) if (adj[i].length) adj[i] = [...new Set(adj[i])];
+    const b = getMeshBounds(mesh);
+    // 1. Find torso core vertex closest to 3D centroid
+    let coreV = -1, bestCoreD = Infinity;
+    for (const vi of extVerts) {
+      const d = len3(sub3(mesh.positions[vi], b.center));
+      if (d < bestCoreD) { bestCoreD = d; coreV = vi; }
+    }
+    if (coreV < 0) return null;
+
+    // 2. Geodesic BFS from torso core to find protruding extremities (Head, Tail, Legs, Arms)
+    const coreDist = new Int32Array(vc).fill(-1);
+    const q = [coreV]; coreDist[coreV] = 0;
+    let maxD = 0;
+    for (let qi = 0; qi < q.length; qi++) {
+      const u = q[qi], du = coreDist[u];
+      if (du > maxD) maxD = du;
+      for (const nb of adj[u]) {
+        if (coreDist[nb] < 0) { coreDist[nb] = du + 1; q.push(nb); }
+      }
+    }
+    if (maxD < 10) return null;
+
+    // 3. Find local geodesic maxima (appendage tips) separated by >= 24% of model radius
+    const candTips = [];
+    for (const vi of extVerts) {
+      const d = coreDist[vi];
+      if (d < maxD * 0.40) continue;
+      let isMax = true;
+      for (const nb of adj[vi]) {
+        if (coreDist[nb] > d) { isMax = false; break; }
+        for (const nb2 of adj[nb]) { if (coreDist[nb2] > d) { isMax = false; break; } }
+        if (!isMax) break;
+      }
+      if (isMax) candTips.push({ vi, d, pos: mesh.positions[vi] });
+    }
+    candTips.sort((a, b0) => b0.d - a.d);
+    const tips = [];
+    const minTipSep = Math.max(0.18, b.radius * 0.26);
+    for (const ct of candTips) {
+      if (tips.every((t) => len3(sub3(ct.pos, t.pos)) >= minTipSep)) {
+        tips.push(ct);
+        if (tips.length >= 6) break;
+      }
+    }
+    if (tips.length < 2) return null;
+
+    // 4. For each detected appendage tip (up to maxPieces - 1), walk inward to find the narrowest anatomical joint collar!
+    const seams = new Set();
+    const claimedTris = new Uint8Array(tc);
+    const maxLimbs = Math.min(tips.length, Math.max(1, maxPieces - 1));
+    let collarsFound = 0;
+    for (let li = 0; li < maxLimbs; li++) {
+      const tipV = tips[li].vi;
+      const ld = new Int32Array(vc).fill(-1);
+      const lq = [tipV]; ld[tipV] = 0;
+      const rings = [];
+      let bestRing = -1, minGirth = Infinity, seenNarrow = false;
+      for (let qi = 0; qi < lq.length; qi++) {
+        const u = lq[qi], du = ld[u];
+        if (!rings[du]) rings[du] = [];
+        rings[du].push(u);
+        if (du >= Math.floor(maxD * 0.65)) continue;
+        for (const nb of adj[u]) {
+          if (ld[nb] < 0) { ld[nb] = du + 1; lq.push(nb); }
+        }
+      }
+      // Analyze ring girth (number of vertices in each geodesic ring) to locate the hip / shoulder / neck / tail collar!
+      let cumVerts = 0;
+      for (let r = 2; r < rings.length - 1; r++) {
+        const rv = rings[r];
+        if (!rv || !rv.length) break;
+        cumVerts += rv.length;
+        if (cumVerts > extVerts.size * 0.28) break;
+        if (r >= 4 && rv.length < minGirth) { minGirth = rv.length; bestRing = r; seenNarrow = true; }
+        // Sudden flare (> 1.55x narrowest neck/ankle/wrist girth) means we hit the torso hip/shoulder/chest!
+        if (seenNarrow && r >= 5 && rv.length > minGirth * 1.58) {
+          bestRing = Math.max(4, r - 1);
+          break;
+        }
+      }
+      if (bestRing < 4) bestRing = Math.min(rings.length - 2, Math.max(4, Math.floor(rings.length * 0.35)));
+      if (bestRing < 3) continue;
+
+      // Claim ONLY the single connected component of triangles attached to tipV (zero stray mini-islands!)
+      const candLimb = new Uint8Array(tc);
+      let seedTri = -1;
+      for (let ti = 0; ti < tc; ti++) {
+        if ((mesh.capFlags && mesh.capFlags[ti]) || claimedTris[ti]) continue;
+        const [a, b0, c] = mesh.triangles[ti];
+        const inCnt = ((ld[a] >= 0 && ld[a] <= bestRing) ? 1 : 0) + ((ld[b0] >= 0 && ld[b0] <= bestRing) ? 1 : 0) + ((ld[c] >= 0 && ld[c] <= bestRing) ? 1 : 0);
+        if (inCnt >= 2) {
+          candLimb[ti] = 1;
+          if (seedTri < 0 && (a === tipV || b0 === tipV || c === tipV)) seedTri = ti;
+        }
+      }
+      if (seedTri < 0) continue;
+      const limbMask = new Uint8Array(tc);
+      const tq = [seedTri]; limbMask[seedTri] = 1;
+      for (let qi = 0; qi < tq.length; qi++) {
+        const cur = tq[qi], [a, b0, c] = mesh.triangles[cur];
+        for (const ek of [edgeKey(a, b0), edgeKey(b0, c), edgeKey(c, a)]) {
+          const adjT = topo.e2t.get(ek);
+          if (!adjT) continue;
+          for (const nb of adjT) if (candLimb[nb] && !limbMask[nb]) { limbMask[nb] = 1; tq.push(nb); }
+        }
+      }
+      for (let ti = 0; ti < tc; ti++) if (limbMask[ti]) claimedTris[ti] = 1;
+      const collarVerts = new Set();
+      let collarEdgeCnt = 0;
+      for (const [ek, adjT] of topo.e2t.entries()) {
+        if (adjT.length !== 2) continue;
+        if (limbMask[adjT[0]] !== limbMask[adjT[1]]) {
+          seams.add(ek);
+          const [u, v] = parseEdge(ek);
+          collarVerts.add(u); collarVerts.add(v);
+          collarEdgeCnt++;
+        }
+      }
+      if (collarEdgeCnt >= 4) {
+        collarsFound++;
+        // Add 1 clean hidden inner/underside zipper from collar down to tipV so the tubular limb unrolls into a clean strip!
+        let bestCollarV = -1, bestHiddenScore = Infinity;
+        for (const cv of collarVerts) {
+          const p = mesh.positions[cv];
+          // Prefer inner-side (close to x=center.x) and underside (low y)
+          const sc = Math.abs(p[0] - b.center[0]) * 1.2 + (p[1] - b.center[1]) * 0.9;
+          if (sc < bestHiddenScore) { bestHiddenScore = sc; bestCollarV = cv; }
+        }
+        if (bestCollarV >= 0 && bestCollarV !== tipV) {
+          const zip = shortestEdgePath(mesh, topo, bestCollarV, tipV, false);
+          for (const ek of zip) seams.add(ek);
+        }
+      }
+    }
+    if (collarsFound < 1) return null;
+
+    // 5. Add a clean underside belly midline seam on the remaining torso so the torso unwraps as a clean animal pelt!
+    for (let ti = 0; ti < tc; ti++) {
+      if ((mesh.capFlags && mesh.capFlags[ti]) || claimedTris[ti]) continue;
+      const [a, b0, c] = mesh.triangles[ti];
+      const cx0 = (mesh.positions[a][0] + mesh.positions[b0][0] + mesh.positions[c][0]) / 3;
+      const cy0 = (mesh.positions[a][1] + mesh.positions[b0][1] + mesh.positions[c][1]) / 3;
+      if (cy0 > b.center[1] + b.radius * 0.12) continue;
+      for (const ek of [edgeKey(a, b0), edgeKey(b0, c), edgeKey(c, a)]) {
+        const adjT = topo.e2t.get(ek);
+        if (!adjT || adjT.length !== 2) continue;
+        const nb = adjT[0] === ti ? adjT[1] : adjT[0];
+        if (claimedTris[nb] || nb < ti) continue;
+        const [na, nb0, nc] = mesh.triangles[nb];
+        const cx1 = (mesh.positions[na][0] + mesh.positions[nb0][0] + mesh.positions[nc][0]) / 3;
+        if ((cx0 < b.center[0]) !== (cx1 < b.center[0])) seams.add(ek);
+      }
+    }
+    deZigzagSeamEdges(mesh, topo, seams);
+    const finalIsls = extractIslands(mesh, topo, seams);
+    return { name: `Anatomical (${collarsFound} limbs/head • ${finalIsls.length} pcs)`, seams };
+  }
+
   function generateLayoutSeams(mesh, topo, maxPieces, variantIdx) {
     const union = (...lists) => { const s = new Set(); for (const list of lists) for (const e of list) s.add(e); return s; };
     if (!mesh.demoGuides) {
@@ -4431,7 +4694,14 @@
       }
       return { name: `${chosen.name} (${islands.length} pcs)`, seams: seamSet };
     }
-    return generateCleanOrganicBilateralSeams(mesh, topo, maxPieces, variantIdx);
+    const v = ((variantIdx % 4) + 4) % 4;
+    if (v === 0 && maxPieces >= 2) {
+      const anat = detectAnatomicalCharacterSeams(mesh, topo, maxPieces);
+      if (anat) return anat;
+    }
+    const res = generateCleanOrganicBilateralSeams(mesh, topo, maxPieces, variantIdx);
+    deZigzagSeamEdges(mesh, topo, res.seams);
+    return res;
   }
 
   function suggestNextSeamCut(mesh, topo, distReport) {
@@ -5049,7 +5319,23 @@
   }
 
   function loadAndSolveMesh(newMesh, resetCam = true, preserveAssembly = false, startUnseamed = true) {
-    if (!preserveAssembly) initAssembly(newMesh);
+    if (!preserveAssembly) {
+      initAssembly(newMesh);
+      // Always start 100% fresh on a newly loaded model (no leftover splits, explode, morph, or old textures!)
+      state.morph = 0; state.animPlaying = false; state.seamExplodePreview = false;
+      state.layoutVariant = 0; state._bestTournamentTried = false;
+      if (state.slicePlane && state.slicePlane.active) {
+        state.slicePlane.active = false;
+        const spEl = document.getElementById('slicePanel'); if (spEl) spEl.style.display = 'none';
+      }
+      const slM = document.getElementById('slMorph'), lbM = document.getElementById('lblMorph'), btA = document.getElementById('btnAnimUnwrap'), btE = document.getElementById('btnExplodeView');
+      if (slM) slM.value = 0; if (lbM) lbM.textContent = '0%'; if (btA) btA.textContent = '▶ Unwrap'; if (btE) btE.classList.remove('active');
+      if (state.f6) { state.f6.volumetricOn = false; state.f6.hasBump = false; }
+      if (state.f2) { state.f2.baked = false; state.f2.canvas = null; }
+      if (state.paint) state.paint.hasStrokes = false;
+      const ovT = document.getElementById('ovTex'), ovH = document.getElementById('ovHeat'), ovCB = document.getElementById('ovColorBook');
+      if (ovT) ovT.checked = false; if (ovH) ovH.checked = true; if (ovCB) ovCB.checked = false;
+    }
     state.mesh = newMesh;
     if (!state.mesh.partIDs) state.mesh.partIDs = new Int32Array(state.mesh.triangles.length);
     state.topo = buildTopology(newMesh); state.undoStack = [];
@@ -5107,11 +5393,39 @@
     return { point, normal, pU, pV, halfU, halfV, corners, radius };
   }
 
-  function applyLayoutAndUnwrap(regenerateSeams = true) {
+  function pickBestAutoLayoutSeams(mesh, topo, maxPieces) {
+    // Tournament Auto-Seam: tests multiple seam strategies & picks the one with the LOWEST distortion and 0 foldovers!
+    if (!mesh.demoGuides) {
+      const arch = detectHardSurfaceArchitecturalSeams(mesh, topo, maxPieces);
+      if (arch) return { ...arch, winnerIdx: 0, testedCount: 1 };
+    }
+    let best = null, bestScore = Infinity, bestVariant = 0;
+    const tested = 4;
+    for (let v = 0; v < tested; v++) {
+      const candGen = generateLayoutSeams(mesh, topo, maxPieces, v);
+      const testM = { ...mesh, isUnseamed: false, cornerUVs: new Float32Array(mesh.cornerUVs.length), islandIDs: new Int32Array(mesh.triangles.length), seamEdges: new Set(candGen.seams) };
+      const isls = extractIslands(testM, topo, testM.seamEdges);
+      unwrapIslandsInto(testM, isls, Math.max(60, state.relaxPct), true, state.smartShapes);
+      packIslands(testM, isls, state.marginPct * 0.01, false);
+      const d = analyzeDistortion(testM);
+      const score = d.overall + d.flipped * 15;
+      if (score < bestScore) { bestScore = score; best = candGen; bestVariant = v; }
+    }
+    return { ...best, name: `Best: ${best.name}`, winnerIdx: bestVariant, testedCount: tested };
+  }
+
+  function applyLayoutAndUnwrap(regenerateSeams = true, runBestTournament = false) {
     if (!state.mesh) return;
     if (state.mesh.lockedChecksum) { showToast('Unlock UVs first to change layout.'); return; }
     let seamSet = state.mesh.seamEdges;
-    if (regenerateSeams) { const gen = generateLayoutSeams(state.mesh, state.topo, state.maxPieces, state.layoutVariant); seamSet = gen.seams; state.layoutName = gen.name; }
+    if (regenerateSeams) {
+      const gen = runBestTournament
+        ? pickBestAutoLayoutSeams(state.mesh, state.topo, state.maxPieces)
+        : generateLayoutSeams(state.mesh, state.topo, state.maxPieces, state.layoutVariant);
+      seamSet = gen.seams;
+      state.layoutName = gen.name;
+      if (gen.winnerIdx != null) state.layoutVariant = gen.winnerIdx;
+    }
     const oldUVSnapshot = (state.paint.hasStrokes && state.mesh.cornerUVs) ? new Float32Array(state.mesh.cornerUVs) : null;
     const m = { ...state.mesh, isUnseamed: false, cornerUVs: new Float32Array(state.mesh.cornerUVs.length), islandIDs: new Int32Array(state.mesh.triangles.length), seamEdges: new Set(seamSet) };
     const islands = extractIslands(m, state.topo, m.seamEdges);
@@ -6306,16 +6620,24 @@
 
   document.getElementById('slMaxPieces').oninput = (e) => {
     state.maxPieces = +e.target.value;
+    state._bestTournamentTried = false;
     document.getElementById('lblMaxPieces').textContent = state.maxPieces === 1 ? '1 piece (Single)' : `Up to ${state.maxPieces} pieces`;
     const btn = document.getElementById('btnShuffleLayout');
     if (btn) btn.textContent = `✨ Apply Wrap (${state.maxPieces} ${state.maxPieces === 1 ? 'piece' : 'pcs'})`;
   };
   document.getElementById('btnShuffleLayout').onclick = () => {
-    state.layoutVariant = (state.layoutVariant + 1) % 4;
-    applyLayoutAndUnwrap(true);
+    const isFresh = Boolean(state.mesh && state.mesh.isUnseamed) || !state._bestTournamentTried;
+    if (isFresh) {
+      state._bestTournamentTried = true;
+      applyLayoutAndUnwrap(true, true);
+      showToast(`Auto-Seam tested 4 layouts → picked ${state.layoutName} (${state.dist ? state.dist.overall.toFixed(1) : '0.0'}% distortion, ${state.dist ? state.dist.flipped : 0} foldovers)!`);
+    } else {
+      state.layoutVariant = (state.layoutVariant + 1) % 4;
+      applyLayoutAndUnwrap(true, false);
+      showToast(`${state.layoutName} • ${state.dist ? state.dist.overall.toFixed(1) : '0.0'}% distortion • ${state.dist ? state.dist.flipped : 0} foldovers`);
+    }
     const btn = document.getElementById('btnShuffleLayout');
-    if (btn) btn.textContent = '✨ Auto-Wrap / Try Next Layout';
-    showToast(`${state.layoutName} • ${state.dist ? state.dist.overall.toFixed(1) : '0.0'}% distortion • 0 foldovers`);
+    if (btn) btn.textContent = '✨ Try Another Layout';
   };
   document.getElementById('ovSmartShapes').onchange = (e) => {
     if (state.mesh && state.mesh.lockedChecksum) {
@@ -6621,7 +6943,70 @@
     ensurePaintCanvas(true);
     setPaintOptionsOpen(paintBarEl.style.display !== 'flex');
   };
+  function smoothSeamVertices() {
+    if (!state.mesh) return;
+    if (state.mesh.lockedChecksum) { showToast('Unlock UVs first to smooth seams.'); return; }
+    if (!state.mesh.seamEdges || state.mesh.seamEdges.size === 0) {
+      showToast('Add seams or run Auto-Wrap first, then tap Smooth Seams!');
+      return;
+    }
+    pushUndoSnapshot();
+    const m = state.mesh;
+    deZigzagSeamEdges(m, state.topo, m.seamEdges);
+    const seamAdj = new Map();
+    for (const ek of m.seamEdges) {
+      const [u, v] = parseEdge(ek);
+      if (!seamAdj.has(u)) seamAdj.set(u, []);
+      if (!seamAdj.has(v)) seamAdj.set(v, []);
+      seamAdj.get(u).push(v); seamAdj.get(v).push(u);
+    }
+    const meshAdj = Array.from({ length: m.positions.length }, () => new Set());
+    for (const [a, b, c] of m.triangles) {
+      meshAdj[a].add(b); meshAdj[a].add(c);
+      meshAdj[b].add(a); meshAdj[b].add(c);
+      meshAdj[c].add(a); meshAdj[c].add(b);
+    }
+    const newPos = m.positions.map((p) => [...p]);
+    let smoothedCount = 0;
+    for (let pass = 0; pass < 5; pass++) {
+      const nextPos = newPos.map((p) => [...p]);
+      for (const [vi, nbs] of seamAdj.entries()) {
+        if (nbs.length !== 2) continue;
+        const p = newPos[vi], p0 = newPos[nbs[0]], p1 = newPos[nbs[1]];
+        const mid = [(p0[0] + p1[0]) * 0.5, (p0[1] + p1[1]) * 0.5, (p0[2] + p1[2]) * 0.5];
+        const delta = sub3(mid, p);
+        const n = m.normals[vi] || [0, 1, 0];
+        const dn = dot3(delta, n);
+        const tang = [delta[0] - n[0] * dn, delta[1] - n[1] * dn, delta[2] - n[2] * dn];
+        nextPos[vi] = [p[0] + tang[0] * 0.58, p[1] + tang[1] * 0.58, p[2] + tang[2] * 0.58];
+        if (pass === 0) smoothedCount++;
+      }
+      for (let i = 0; i < newPos.length; i++) newPos[i] = nextPos[i];
+    }
+    const ringVerts = new Set();
+    for (const vi of seamAdj.keys()) for (const nb of meshAdj[vi]) if (!seamAdj.has(nb)) ringVerts.add(nb);
+    for (let pass = 0; pass < 2; pass++) {
+      const nextPos = newPos.map((p) => [...p]);
+      for (const vi of ringVerts) {
+        const nbs = [...meshAdj[vi]]; if (!nbs.length) continue;
+        let sx = 0, sy = 0, sz = 0;
+        for (const nb of nbs) { sx += newPos[nb][0]; sy += newPos[nb][1]; sz += newPos[nb][2]; }
+        const p = newPos[vi], delta = [sx / nbs.length - p[0], sy / nbs.length - p[1], sz / nbs.length - p[2]];
+        const n = m.normals[vi] || [0, 1, 0], dn = dot3(delta, n);
+        const tang = [delta[0] - n[0] * dn, delta[1] - n[1] * dn, delta[2] - n[2] * dn];
+        nextPos[vi] = [p[0] + tang[0] * 0.35, p[1] + tang[1] * 0.35, p[2] + tang[2] * 0.35];
+      }
+      for (let i = 0; i < newPos.length; i++) newPos[i] = nextPos[i];
+    }
+    m.positions = newPos;
+    m.normals = computeNormals(m.positions, m.triangles);
+    applyLayoutAndUnwrap(false);
+    showToast(`Smoothed ${smoothedCount} seam vertices into clean uniform lines! (Undoable)`);
+  }
+
   document.getElementById('btnRewrap').onclick = () => { applyLayoutAndUnwrap(false); showToast('Re-wrapped current cuts'); };
+  document.getElementById('btnSmoothSeams2').onclick = smoothSeamVertices;
+  document.getElementById('btnSmoothSeams3').onclick = smoothSeamVertices;
   document.getElementById('btnClearSeams').onclick = () => { if (!state.mesh || state.mesh.lockedChecksum) { showToast('Unlock UVs first.'); return; } pushUndoSnapshot(); state.mesh.seamEdges = new Set(); state.layoutName = 'Custom (No Cuts)'; applyLayoutAndUnwrap(false); };
   document.getElementById('btnDemo').onclick = () => { state.maxPieces = 1; document.getElementById('slMaxPieces').value = 1; document.getElementById('lblMaxPieces').textContent = '1 piece (Single)'; loadAndSolveMesh(buildDemoDinosaur()); };
   document.getElementById('btnApplyPrev').onclick = applyPreview;
@@ -8900,7 +9285,7 @@
         gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, gpuTex);
         gl.uniform1i(gl.getUniformLocation(progFurShell, 'uTex'), 0);
         const locShellT = gl.getUniformLocation(progFurShell, 'uShellT');
-        const shells = 12;
+        const shells = Math.max(14, Math.min(22, Math.round(12 + (f6s.furLen ?? 0.075) * 45)));
         for (let sh = 1; sh <= shells; sh++) {
           gl.uniform1f(locShellT, sh / shells);
           gl.drawArrays(gl.TRIANGLES, 0, meshBuf.count);
@@ -10329,22 +10714,22 @@
               ['leather', '👜 Leather'], ['stone', '🪨 Stone']
             ];
             const presets = [
-              { lbl: '🦁 Shaggy Fur', t: 'fur', a: '#6e3f1d', b: '#f2c785', g: 'strand', tv: 0.40, dm: 'gravity', sz: 6.0, th: 0.54, rl: 0.95, sh: 0.25, vl: 0.85, fl: 0.09, fd: 0.07, fc: 0.25 },
-              { lbl: '🌊 Flowing Hair', t: 'hair', a: '#3d160c', b: '#e07b42', g: 'strand', tv: 0.28, dm: 'wind', sz: 7.5, th: 0.42, rl: 0.88, sh: 0.78, vl: 0.45, fl: 0.12, fd: 0.10, fc: 0.75 },
-              { lbl: '🍂 Droop Leaves', t: 'leaves', a: '#14532d', b: '#a3e635', g: 'strand', tv: 0.48, dm: 'gravity', sz: 3.8, th: 0.65, rl: 0.90, sh: 0.35, vl: 0.15, fl: 0.095, fd: 0.09, fc: 0.20 },
-              { lbl: '🦅 Swept Plume', t: 'feathers', a: '#3b2416', b: '#e2b887', g: 'strand', tv: 0.34, dm: 'wind', sz: 4.5, th: 0.58, rl: 0.94, sh: 0.48, vl: 0.55, fl: 0.085, fd: 0.08, fc: 0.30 },
-              { lbl: '🐉 Dragon Scale', t: 'scales', a: '#064e3b', b: '#34d399', g: 'vertical', tv: 0.28, dm: 'gravity', sz: 5.5, th: 0.62, rl: 1.15, sh: 0.80, vl: 0.12, fl: 0.04, fd: 0.02, fc: 0.0 },
-              { lbl: '🪵 Oak Bark', t: 'bark', a: '#2e1f14', b: '#785a40', g: 'crevice', tv: 0.35, dm: 'gravity', sz: 5.0, th: 0.68, rl: 1.20, sh: 0.12, vl: 0.05, fl: 0.04, fd: 0.02, fc: 0.0 }
+              { lbl: '🦁 Plush Fur', t: 'fur', a: '#6e3f1d', b: '#f2c785', g: 'strand', tv: 0.40, dm: 'gravity', sz: 14.0, th: 0.58, rl: 0.95, sh: 0.25, vl: 0.85, fl: 0.16, fd: 0.11, fc: 0.28 },
+              { lbl: '🌊 Long Hair', t: 'hair', a: '#3d160c', b: '#e07b42', g: 'strand', tv: 0.28, dm: 'wind', sz: 16.0, th: 0.46, rl: 0.88, sh: 0.78, vl: 0.45, fl: 0.24, fd: 0.19, fc: 0.75 },
+              { lbl: '🍂 Lush Leaves', t: 'leaves', a: '#14532d', b: '#a3e635', g: 'strand', tv: 0.48, dm: 'gravity', sz: 8.5, th: 0.68, rl: 0.90, sh: 0.35, vl: 0.15, fl: 0.18, fd: 0.16, fc: 0.22 },
+              { lbl: '🦅 Swept Plume', t: 'feathers', a: '#3b2416', b: '#e2b887', g: 'strand', tv: 0.34, dm: 'wind', sz: 10.5, th: 0.60, rl: 0.94, sh: 0.48, vl: 0.55, fl: 0.15, fd: 0.13, fc: 0.30 },
+              { lbl: '🐉 Dragon Scale', t: 'scales', a: '#064e3b', b: '#34d399', g: 'vertical', tv: 0.28, dm: 'gravity', sz: 9.5, th: 0.64, rl: 1.15, sh: 0.80, vl: 0.12, fl: 0.04, fd: 0.02, fc: 0.0 },
+              { lbl: '🪵 Oak Bark', t: 'bark', a: '#2e1f14', b: '#785a40', g: 'crevice', tv: 0.35, dm: 'gravity', sz: 8.0, th: 0.68, rl: 1.20, sh: 0.12, vl: 0.05, fl: 0.04, fd: 0.02, fc: 0.0 }
             ];
             box.innerHTML = `
               <div class="mat-grid">${surfs.map(([id, lbl]) => `<button class="mat-btn ${state.f6.surfType===id?'active':''}" data-f6s="${id}">${lbl}</button>`).join('')}</div>
               <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:3px;">${presets.map((pr, idx) => `<button style="padding:4px 2px;font-size:9.8px;" data-f6p="${idx}">${pr.lbl}</button>`).join('')}</div>
               <label class="toggle" style="font-size:11px;"><span>🦁 Live 3D Volumetric Shells</span><input type="checkbox" id="gf6S1Vol" ${state.f6.volumetricOn ? 'checked' : ''} /></label>
               <div style="display:grid;grid-template-columns:1fr 1fr;gap:5px;">
-                <div class="slider-row"><div class="slider-head"><span>Density</span><span id="gf6S1DenL">${state.f6.size.toFixed(1)}</span></div><input id="gf6S1Den" type="range" min="1.5" max="14" step="0.5" value="${state.f6.size}" /></div>
-                <div class="slider-row"><div class="slider-head"><span>Length</span><span id="gf6S1LenL">${Math.round((state.f6.furLen||0.075)*1000)}</span></div><input id="gf6S1Len" type="range" min="15" max="160" step="5" value="${Math.round((state.f6.furLen||0.075)*1000)}" /></div>
+                <div class="slider-row"><div class="slider-head"><span>Density</span><span id="gf6S1DenL">${state.f6.size.toFixed(1)}</span></div><input id="gf6S1Den" type="range" min="1.5" max="28" step="0.5" value="${state.f6.size}" /></div>
+                <div class="slider-row"><div class="slider-head"><span>Length</span><span id="gf6S1LenL">${Math.round((state.f6.furLen||0.075)*1000)}</span></div><input id="gf6S1Len" type="range" min="15" max="360" step="5" value="${Math.round((state.f6.furLen||0.075)*1000)}" /></div>
                 <div class="slider-row"><div class="slider-head"><span>Thickness</span><span id="gf6S1ThL">${Math.round(state.f6.thickness*100)}%</span></div><input id="gf6S1Th" type="range" min="15" max="95" step="5" value="${Math.round(state.f6.thickness*100)}" /></div>
-                <div class="slider-row"><div class="slider-head"><span>Droop</span><span id="gf6S1DrpL">${Math.round((state.f6.furDroop||0.055)*1000)}</span></div><input id="gf6S1Drp" type="range" min="0" max="140" step="5" value="${Math.round((state.f6.furDroop||0.055)*1000)}" /></div>
+                <div class="slider-row"><div class="slider-head"><span>Droop</span><span id="gf6S1DrpL">${Math.round((state.f6.furDroop||0.055)*1000)}</span></div><input id="gf6S1Drp" type="range" min="0" max="260" step="5" value="${Math.round((state.f6.furDroop||0.055)*1000)}" /></div>
                 <div class="slider-row"><div class="slider-head"><span>Wave/Curl</span><span id="gf6S1CrlL">${Math.round((state.f6.furCurl||0.35)*100)}%</span></div><input id="gf6S1Crl" type="range" min="0" max="100" step="5" value="${Math.round((state.f6.furCurl||0.35)*100)}" /></div>
                 <div class="slider-row"><div class="slider-head"><span>Angle</span><span id="gf6S1AngL">${state.f6.dirAngle}&deg;</span></div><input id="gf6S1Ang" type="range" min="-180" max="180" step="10" value="${state.f6.dirAngle}" /></div>
               </div>
@@ -10435,7 +10820,7 @@
               </div>
               <div class="slider-row">
                 <div class="slider-head"><span>Size / Density</span><span id="gf6SzLbl">${state.f6.size.toFixed(1)}x</span></div>
-                <input id="gf6SzSl" type="range" min="1.5" max="14" step="0.5" value="${state.f6.size}" />
+                <input id="gf6SzSl" type="range" min="1.5" max="28" step="0.5" value="${state.f6.size}" />
               </div>
               <div class="slider-row">
                 <div class="slider-head"><span>Thickness / Width</span><span id="gf6ThLbl">${Math.round(state.f6.thickness*100)}%</span></div>
@@ -10456,12 +10841,12 @@
             box.innerHTML = `
               <label class="toggle"><span>🦁 3D Volumetric Fur Shells (Live)</span><input type="checkbox" id="gf6VolChk" ${state.f6.volumetricOn ? 'checked' : ''} /></label>
               <div class="slider-row">
-                <div class="slider-head"><span>3D Strand Length (Live)</span><span id="gf6LenLbl">${Math.round((state.f6.furLen||0.065)*1000)}</span></div>
-                <input id="gf6LenSl" type="range" min="15" max="160" step="5" value="${Math.round((state.f6.furLen||0.065)*1000)}" />
+                <div class="slider-head"><span>3D Strand Length (Live)</span><span id="gf6LenLbl">${Math.round((state.f6.furLen||0.075)*1000)}</span></div>
+                <input id="gf6LenSl" type="range" min="15" max="360" step="5" value="${Math.round((state.f6.furLen||0.075)*1000)}" />
               </div>
               <div class="slider-row">
-                <div class="slider-head"><span>Gravity Droop (Live)</span><span id="gf6DrpLbl">${Math.round((state.f6.furDroop||0.045)*1000)}</span></div>
-                <input id="gf6DrpSl" type="range" min="0" max="120" step="5" value="${Math.round((state.f6.furDroop||0.045)*1000)}" />
+                <div class="slider-head"><span>Gravity Droop (Live)</span><span id="gf6DrpLbl">${Math.round((state.f6.furDroop||0.055)*1000)}</span></div>
+                <input id="gf6DrpSl" type="range" min="0" max="260" step="5" value="${Math.round((state.f6.furDroop||0.055)*1000)}" />
               </div>
               <div class="slider-row">
                 <div class="slider-head"><span>3D Relief / Bump Depth (Live)</span><span id="gf6RelLbl">${Math.round(state.f6.relief*100)}%</span></div>
