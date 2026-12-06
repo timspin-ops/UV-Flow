@@ -287,6 +287,7 @@
     <button class="flow-pill" data-flow="f3" title="Flow 3: Tailor's pattern unwrap with Exploded View and live Seam Continuation Ghost that wraps strokes across seams!">🧵 3. Tailor's Pattern</button>
     <button class="flow-pill" data-flow="f4" title="Flow 4: Zero-seam 3D Tri-Planar Smart Materials &amp; crisp 3D Decals baked straight into the 2D atlas!">🪨 4. Smart Materials</button>
     <button class="flow-pill" data-flow="f5" title="Flow 5: Hide UV clutter, paint in 3D, and tap any spot to open a magnified 2D Detail Loupe!">🔍 5. 3D + Detail Loupe</button>
+    <button class="flow-pill" data-flow="f6" title="Flow 6: Post-Wrap Realistic Surface &amp; Groom Studio — Fur, Hair, Scales, Feathers, Leaves, Bark &amp; Leather with live 3D Normal/Bump relief &amp; Sheen!">🦁 6. Realistic Textures</button>
   </div>
 
   <div class="wizard-bar" id="wizardBar">
@@ -859,7 +860,7 @@
 (() => {
   'use strict';
   if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
-    navigator.serviceWorker.register('./sw.js?v=10').then((reg) => reg.update()).catch(() => {});
+    navigator.serviceWorker.register('./sw.js?v=12').then((reg) => reg.update()).catch(() => {});
     let swRefreshed = false;
     navigator.serviceWorker.addEventListener('controllerchange', () => {
       if (!swRefreshed) { swRefreshed = true; location.reload(); }
@@ -4215,7 +4216,7 @@
   const gl = canvas.getContext('webgl', { antialias: true, alpha: false, preserveDrawingBuffer: true });
   const vsMesh = `
     attribute vec3 aPos, aExplode, aFlatPos, aNorm, aFlatNorm, aBary; attribute vec2 aUV; attribute float aCls, aStretch, aHi;
-    uniform mat4 uMVP, uMV; uniform float uMorph, uExplode; varying vec3 vNorm, vBary; varying vec2 vUV; varying float vCls, vStretch, vHi;
+    uniform mat4 uMVP, uMV; uniform mediump float uMorph; uniform float uExplode; varying vec3 vNorm, vBary; varying vec2 vUV; varying float vCls, vStretch, vHi;
     void main() {
       vec3 p3d = aPos + aExplode * uExplode;
       vec3 p = mix(p3d, aFlatPos, uMorph);
@@ -4227,7 +4228,7 @@
   const fsMesh = `
     precision mediump float;
     varying vec3 vNorm, vBary; varying vec2 vUV; varying float vCls, vStretch, vHi;
-    uniform sampler2D uTex; uniform vec4 uFlags; uniform float uTime, uMorph;
+    uniform sampler2D uTex, uBumpTex; uniform vec4 uFlags, uSurf; uniform float uTime; uniform mediump float uMorph;
     vec3 heatColor(float c) {
       if (c < -0.5) return vec3(0.46, 0.52, 0.62);
       if (c < 0.5) return vec3(0.18, 0.80, 0.44);
@@ -4238,18 +4239,43 @@
     void main() {
       if (vHi < -0.5) discard;
       if (vCls < -0.5 && uMorph > 0.12) discard;
-      vec3 n = normalize(vNorm);
-      float ndotl = max(0.0, dot(n, normalize(vec3(0.45, 0.72, 0.65))));
-      float rim = pow(1.0 - clamp(abs(n.z), 0.0, 1.0), 2.2) * 0.22;
-      float light = 0.34 + ndotl * 0.62 + rim;
+      vec3 baseN = normalize(vNorm);
+      vec3 n = baseN;
+      float microAO = 1.0;
+      float specAmt = 0.0;
+      float velvetAmt = 0.0;
+      vec2 texUV = vec2(vUV.x, 1.0 - vUV.y);
+      if (vCls >= -0.5 && uFlags.z > 0.5 && uSurf.x > 0.5) {
+        vec4 nm = texture2D(uBumpTex, texUV);
+        vec3 tN = nm.rgb * 2.0 - 1.0;
+        vec3 upRef = abs(baseN.y) < 0.9 ? vec3(0.0, 1.0, 0.0) : vec3(1.0, 0.0, 0.0);
+        vec3 T = normalize(cross(upRef, baseN));
+        vec3 B = cross(baseN, T);
+        n = normalize(baseN + (T * tN.x + B * tN.y) * (uSurf.y * 1.55));
+        microAO = mix(1.0, 0.52 + 0.48 * nm.a, clamp(uSurf.y, 0.0, 1.0));
+      }
+      vec3 keyDir = normalize(vec3(0.45, 0.72, 0.65));
+      vec3 fillDir = normalize(vec3(-0.62, 0.18, 0.48));
+      vec3 viewDir = vec3(0.0, 0.0, 1.0);
+      float ndotl = max(0.0, dot(n, keyDir));
+      float fillL = max(0.0, dot(n, fillDir)) * 0.24;
+      float rimBase = pow(max(0.0001, 1.0 - clamp(abs(n.z), 0.0, 1.0)), 2.2);
+      float rim = rimBase * (0.22 + uSurf.w * 0.42);
+      if (vCls >= -0.5 && uFlags.z > 0.5 && uSurf.x > 0.5 && uSurf.z > 0.01) {
+        vec3 hVec = normalize(keyDir + viewDir);
+        float shininess = mix(12.0, 68.0, clamp(uSurf.z, 0.0, 1.0));
+        specAmt = pow(max(0.0001, dot(n, hVec)), shininess) * uSurf.z * 0.62 * microAO;
+        velvetAmt = pow(max(0.0001, 1.0 - clamp(max(0.0, dot(n, viewDir)), 0.0, 1.0)), 2.4) * uSurf.w * 0.26;
+      }
+      float light = (0.30 + ndotl * 0.64 + fillL + rim) * microAO;
       vec3 col = vec3(0.76, 0.78, 0.82);
       if (vCls < -0.5) {
         col = vec3(0.42, 0.49, 0.58);
       } else {
-        if (uFlags.z > 0.5) { vec4 t = texture2D(uTex, vec2(vUV.x, 1.0 - vUV.y)); col = mix(vec3(0.85), t.rgb, t.a); }
+        if (uFlags.z > 0.5) { vec4 t = texture2D(uTex, texUV); col = mix(vec3(0.85), t.rgb, t.a); }
         if (uFlags.x > 0.5 && vCls >= 0.0) { vec3 hc = heatColor(vCls); col = uFlags.z > 0.5 ? mix(col, hc, 0.55) : mix(vec3(0.22), hc, 0.84); }
       }
-      vec3 lit = col * light;
+      vec3 lit = col * light + vec3(1.0, 0.98, 0.95) * specAmt + mix(col, vec3(1.0), 0.45) * velvetAmt;
       if (vHi > 0.5) lit = mix(lit, vec3(1.0, 0.92, 0.20), 0.72);
       else if (vHi > 0.1) lit = mix(lit, vec3(0.20, 0.92, 0.96), 0.22);
       if (uFlags.w > 0.5 && vStretch > 0.15) lit = mix(lit, vec3(0.95, 0.18, 0.15), 0.45 * (0.5 + 0.5 * sin(uTime * 5.0)));
@@ -4274,8 +4300,14 @@
       gl_FragColor = vec4(col, alpha);
     }`;
   function compileProg(vsSrc, fsSrc) {
-    const sh = (t, s) => { const o = gl.createShader(t); gl.shaderSource(o, s); gl.compileShader(o); return o; };
-    const p = gl.createProgram(); gl.attachShader(p, sh(gl.VERTEX_SHADER, vsSrc)); gl.attachShader(p, sh(gl.FRAGMENT_SHADER, fsSrc)); gl.linkProgram(p); return p;
+    const sh = (t, s) => {
+      const o = gl.createShader(t); gl.shaderSource(o, s); gl.compileShader(o);
+      if (!gl.getShaderParameter(o, gl.COMPILE_STATUS)) console.error('SHADER_ERR:', gl.getShaderInfoLog(o));
+      return o;
+    };
+    const p = gl.createProgram(); gl.attachShader(p, sh(gl.VERTEX_SHADER, vsSrc)); gl.attachShader(p, sh(gl.FRAGMENT_SHADER, fsSrc)); gl.linkProgram(p);
+    if (!gl.getProgramParameter(p, gl.LINK_STATUS)) console.error('PROG_ERR:', gl.getProgramInfoLog(p));
+    return p;
   }
   const progMesh = compileProg(vsMesh, fsMesh), progLine = compileProg(vsLine, fsLine), progSheet = compileProg(vsSheet, fsSheet);
   const meshBuf = { pos: gl.createBuffer(), explode: gl.createBuffer(), flat: gl.createBuffer(), norm: gl.createBuffer(), flatNorm: gl.createBuffer(), uv: gl.createBuffer(), bary: gl.createBuffer(), cls: gl.createBuffer(), str: gl.createBuffer(), hi: gl.createBuffer(), count: 0 };
@@ -4285,6 +4317,11 @@
   gl.bindTexture(gl.TEXTURE_2D, gpuTex);
   gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 2, 2, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array([210,214,222,255, 190,196,208,255, 190,196,208,255, 210,214,222,255]));
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+  const gpuBumpTex = gl.createTexture();
+  gl.bindTexture(gl.TEXTURE_2D, gpuBumpTex);
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 2, 2, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array([128,128,255,255, 128,128,255,255, 128,128,255,255, 128,128,255,255]));
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
 
   // ===== App State =====
   const state = {
@@ -4327,12 +4364,18 @@
     spaceHeld: false, rotateToggleHeld: false,
     morph: 0.0, animDir: 0, animPlaying: false, seamExplodePreview: false, layoutName: 'Belly Cut (1-Piece)',
     activeFlow: 'classic',
-    flowStage: { f1: 1, f2: 1, f3: 1, f4: 1, f5: 1 },
+    flowStage: { f1: 1, f2: 1, f3: 1, f4: 1, f5: 1, f6: 1 },
     f1: { frozen: false, onionOpacity: 0.72, brushSize: 14, color: '#ef4444', softEdge: true, painting: false, lastPt: null },
     f2: { baked: false, showUnderlay: true, opacity: 0.78, canvas: null, meshKey: '' },
     f3: { seamGhost: true, activePair: null },
     f4: { matType: 'scales', colA: '#22c55e', colB: '#14532d', scale: 4.5, strength: 0.9, decalType: 'none', decalColor: '#facc15', decalSize: 0.22, decalText: '01' },
-    f5: { loupeActive: false, loupeOpen: false, centerUV: [0.5, 0.5], zoom: 4.0, brushSize: 10, color: '#f8fafc', painting: false, lastPt: null }
+    f5: { loupeActive: false, loupeOpen: false, centerUV: [0.5, 0.5], zoom: 4.0, brushSize: 10, color: '#f8fafc', painting: false, lastPt: null },
+    f6: {
+      surfType: 'fur', baseColor: '#7c4a26', tipColor: '#e6b87a',
+      gradMode: 'strand', toneVar: 0.35, dirMode: 'gravity', dirAngle: 0,
+      size: 5.5, thickness: 0.52, relief: 0.85, sheen: 0.35, velvet: 0.75,
+      scope: 'all', hasBump: false, normalCanvas: null
+    }
   };
 
   function showToast(msg) { const t = document.getElementById('toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(t._tid); t._tid = setTimeout(() => t.classList.remove('show'), 2800); }
@@ -8396,6 +8439,9 @@
       gl.uniform4f(gl.getUniformLocation(progMesh,'uFlags'), document.getElementById('ovHeat').checked?1:0, document.getElementById('ovWire').checked?1:0, document.getElementById('ovTex').checked?1:0, document.getElementById('ovVal').checked?1:0);
       gl.uniform1f(gl.getUniformLocation(progMesh,'uTime'), t*0.001);
       gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, gpuTex); gl.uniform1i(gl.getUniformLocation(progMesh,'uTex'), 0);
+      gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, gpuBumpTex); gl.uniform1i(gl.getUniformLocation(progMesh,'uBumpTex'), 1);
+      const f6s = state.f6 || {};
+      gl.uniform4f(gl.getUniformLocation(progMesh,'uSurf'), f6s.hasBump ? 1.0 : 0.0, f6s.relief ?? 0.85, f6s.sheen ?? 0.35, f6s.velvet ?? 0.0);
       gl.drawArrays(gl.TRIANGLES, 0, meshBuf.count);
       if (lineBuf.count > 0) {
         gl.useProgram(progLine);
@@ -9632,8 +9678,456 @@
           }
         }
       ]
+    },
+    f6: {
+      title: '🦁 Flow 6: Realistic Surface Studio',
+      why: 'Why this works: Generates realistic Fur, Hair, Scales, Feathers, Leaves, Bark, Leather & Stone in true 3D space — simultaneously baking Albedo Color + a live 3D Normal/Bump Map + Specular/Velvet lighting so every strand, scale, feather barb & bark fissure catches real 3D light!',
+      stages: [
+        {
+          label: '1. Surface',
+          inst: '<b>Stage 1 — Pick a Realistic Surface or Preset:</b><ol><li>Choose your natural surface type below (or tap a 1-click realistic preset!).</li><li>Choose whether to apply it to the <b>Whole Model</b>, <b>Focused Split Part</b>, or <b>Selected Island</b> so you can mix textures (e.g. scales + fur + bark!).</li></ol>',
+          renderControls: (box) => {
+            const surfs = [
+              ['fur', '🦁 Fur'], ['hair', '💇 Hair'],
+              ['scales', '🐉 Scales'], ['feathers', '🪶 Feathers'],
+              ['leaves', '🍃 Leaves'], ['bark', '🪵 Tree Bark'],
+              ['leather', '👜 Leather'], ['stone', '🪨 Stone']
+            ];
+            const presets = [
+              { lbl: '🦁 Lion', t: 'fur', a: '#7c4a26', b: '#f1c27d', g: 'strand', tv: 0.38, dm: 'gravity', sz: 6.5, th: 0.50, rl: 0.90, sh: 0.25, vl: 0.85 },
+              { lbl: '🐉 Dragon', t: 'scales', a: '#064e3b', b: '#34d399', g: 'vertical', tv: 0.28, dm: 'gravity', sz: 5.5, th: 0.62, rl: 1.00, sh: 0.78, vl: 0.12 },
+              { lbl: '🦅 Eagle', t: 'feathers', a: '#3b2416', b: '#d4a373', g: 'strand', tv: 0.32, dm: 'gravity', sz: 4.5, th: 0.55, rl: 0.92, sh: 0.45, vl: 0.55 },
+              { lbl: '🌿 Canopy', t: 'leaves', a: '#14532d', b: '#84cc16', g: 'strand', tv: 0.45, dm: 'gravity', sz: 4.0, th: 0.58, rl: 0.88, sh: 0.32, vl: 0.18 },
+              { lbl: '🪵 Oak Bark', t: 'bark', a: '#2e1f14', b: '#785a40', g: 'crevice', tv: 0.35, dm: 'gravity', sz: 5.0, th: 0.68, rl: 1.00, sh: 0.12, vl: 0.05 },
+              { lbl: '💇 Auburn', t: 'hair', a: '#4a1c10', b: '#d97742', g: 'strand', tv: 0.26, dm: 'gravity', sz: 7.5, th: 0.38, rl: 0.85, sh: 0.75, vl: 0.45 }
+            ];
+            box.innerHTML = `
+              <div class="mat-grid">${surfs.map(([id, lbl]) => `<button class="mat-btn ${state.f6.surfType===id?'active':''}" data-f6s="${id}">${lbl}</button>`).join('')}</div>
+              <div style="font-size:10px;color:var(--muted);margin-top:2px;">1-Tap Realistic Presets (auto-tunes colors, relief &amp; sheen):</div>
+              <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:3px;">${presets.map((pr, idx) => `<button style="padding:4px 3px;font-size:10px;" data-f6p="${idx}">${pr.lbl}</button>`).join('')}</div>
+              <select id="gf6Scope" style="padding:4px 6px;font-size:11px;">
+                <option value="all" ${state.f6.scope==='all'?'selected':''}>Apply To: Whole Model</option>
+                <option value="part" ${state.f6.scope==='part'?'selected':''}>Apply To: Focused Split Model Only</option>
+                <option value="island" ${state.f6.scope==='island'?'selected':''}>Apply To: Selected UV Island (#${(state.selectedIslandId||0)+1})</option>
+              </select>
+              <button id="gf6QuickBake" class="primary">✨ Generate Realistic Texture Now</button>`;
+            box.querySelectorAll('[data-f6s]').forEach((b) => b.onclick = () => {
+              state.f6.surfType = b.dataset.f6s;
+              box.querySelectorAll('[data-f6s]').forEach((x) => x.classList.toggle('active', x === b));
+            });
+            box.querySelectorAll('[data-f6p]').forEach((b) => b.onclick = () => {
+              const pr = presets[+b.dataset.f6p];
+              Object.assign(state.f6, {
+                surfType: pr.t, baseColor: pr.a, tipColor: pr.b, gradMode: pr.g, toneVar: pr.tv,
+                dirMode: pr.dm, size: pr.sz, thickness: pr.th, relief: pr.rl, sheen: pr.sh, velvet: pr.vl
+              });
+              renderGuidedFlowUI();
+              bakeRealisticSurfaceStudio();
+            });
+            box.querySelector('#gf6Scope').onchange = (e) => { state.f6.scope = e.target.value; };
+            box.querySelector('#gf6QuickBake').onclick = () => bakeRealisticSurfaceStudio();
+          }
+        },
+        {
+          label: '2. Color',
+          inst: '<b>Stage 2 — Color, Tone &amp; Gradient:</b><ol><li>Set <b>Base / Root Color</b> and <b>Tip / Highlight Color</b>.</li><li>Pick how the gradient flows (e.g. <b>Root &rarr; Tip</b> on each strand/feather, <b>Top &rarr; Belly</b> across the body, or <b>Crevice &rarr; Ridge</b>).</li><li>Raise <b>Tone Variation</b> for organic natural mottling!</li></ol>',
+          renderControls: (box) => {
+            box.innerHTML = `
+              <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;font-size:11px;">
+                <label style="display:flex;align-items:center;gap:4px;">Root/Base <input id="gf6ColA" type="color" value="${state.f6.baseColor}" style="width:28px;height:22px;border:1px solid #475569;border-radius:4px;background:#0f172a;" /></label>
+                <label style="display:flex;align-items:center;gap:4px;">Tip/High <input id="gf6ColB" type="color" value="${state.f6.tipColor}" style="width:28px;height:22px;border:1px solid #475569;border-radius:4px;background:#0f172a;" /></label>
+              </div>
+              <select id="gf6Grad" style="padding:4px 6px;font-size:11px;">
+                <option value="strand" ${state.f6.gradMode==='strand'?'selected':''}>Gradient: Root &rarr; Tip (Per Strand / Scale)</option>
+                <option value="vertical" ${state.f6.gradMode==='vertical'?'selected':''}>Gradient: Top &rarr; Belly (3D Vertical)</option>
+                <option value="spine" ${state.f6.gradMode==='spine'?'selected':''}>Gradient: Head &rarr; Tail (Front-to-Back)</option>
+                <option value="crevice" ${state.f6.gradMode==='crevice'?'selected':''}>Gradient: Crevice &rarr; Ridge (3D AO)</option>
+              </select>
+              <div class="slider-row">
+                <div class="slider-head"><span>Natural Tone Variation</span><span id="gf6ToneLbl">${Math.round(state.f6.toneVar*100)}%</span></div>
+                <input id="gf6ToneSl" type="range" min="0" max="100" step="5" value="${Math.round(state.f6.toneVar*100)}" />
+              </div>
+              <button id="gf6ApplyCol" class="primary">🎨 Re-Bake Colors &amp; Tone</button>`;
+            box.querySelector('#gf6ColA').oninput = (e) => { state.f6.baseColor = e.target.value; };
+            box.querySelector('#gf6ColB').oninput = (e) => { state.f6.tipColor = e.target.value; };
+            box.querySelector('#gf6Grad').onchange = (e) => { state.f6.gradMode = e.target.value; };
+            box.querySelector('#gf6ToneSl').oninput = (e) => { state.f6.toneVar = (+e.target.value)/100; box.querySelector('#gf6ToneLbl').textContent = `${e.target.value}%`; };
+            box.querySelector('#gf6ApplyCol').onclick = () => bakeRealisticSurfaceStudio();
+          }
+        },
+        {
+          label: '3. Flow',
+          inst: '<b>Stage 3 — Direction, Size &amp; Thickness:</b><ol><li>Set the <b>Growth / Flow Direction</b> (Gravity flows downward along limbs &amp; body; Swirl creates organic cowlicks; Angle rotates freely 360&deg;).</li><li>Tune <b>Size</b> (fine micro-fur vs bold scales/leaves) and <b>Thickness</b> (wispy strands vs thick tufts/deep bark fissures).</li></ol>',
+          renderControls: (box) => {
+            box.innerHTML = `
+              <select id="gf6Dir" style="padding:4px 6px;font-size:11px;">
+                <option value="gravity" ${state.f6.dirMode==='gravity'?'selected':''}>Direction: Auto Gravity / Spine Flow</option>
+                <option value="upward" ${state.f6.dirMode==='upward'?'selected':''}>Direction: Upward / Spiky</option>
+                <option value="horizontal" ${state.f6.dirMode==='horizontal'?'selected':''}>Direction: Horizontal Wrap</option>
+                <option value="swirl" ${state.f6.dirMode==='swirl'?'selected':''}>Direction: Organic Swirl</option>
+              </select>
+              <div class="slider-row">
+                <div class="slider-head"><span>Flow Angle Tilt</span><span id="gf6AngLbl">${state.f6.dirAngle}&deg;</span></div>
+                <input id="gf6AngSl" type="range" min="-180" max="180" step="5" value="${state.f6.dirAngle}" />
+              </div>
+              <div class="slider-row">
+                <div class="slider-head"><span>Size / Density</span><span id="gf6SzLbl">${state.f6.size.toFixed(1)}x</span></div>
+                <input id="gf6SzSl" type="range" min="1.5" max="14" step="0.5" value="${state.f6.size}" />
+              </div>
+              <div class="slider-row">
+                <div class="slider-head"><span>Thickness / Width</span><span id="gf6ThLbl">${Math.round(state.f6.thickness*100)}%</span></div>
+                <input id="gf6ThSl" type="range" min="15" max="95" step="5" value="${Math.round(state.f6.thickness*100)}" />
+              </div>
+              <button id="gf6ApplyFlow" class="primary">✨ Bake Flow, Size &amp; Thickness</button>`;
+            box.querySelector('#gf6Dir').onchange = (e) => { state.f6.dirMode = e.target.value; };
+            box.querySelector('#gf6AngSl').oninput = (e) => { state.f6.dirAngle = +e.target.value; box.querySelector('#gf6AngLbl').textContent = `${e.target.value}°`; };
+            box.querySelector('#gf6SzSl').oninput = (e) => { state.f6.size = +e.target.value; box.querySelector('#gf6SzLbl').textContent = `${state.f6.size.toFixed(1)}x`; };
+            box.querySelector('#gf6ThSl').oninput = (e) => { state.f6.thickness = (+e.target.value)/100; box.querySelector('#gf6ThLbl').textContent = `${e.target.value}%`; };
+            box.querySelector('#gf6ApplyFlow').onclick = () => bakeRealisticSurfaceStudio();
+          }
+        },
+        {
+          label: '4. Relief',
+          inst: '<b>Stage 4 — Live 3D Relief, Sheen &amp; Export:</b><ol><li>Drag <b>3D Relief Depth</b>, <b>Gloss / Sheen</b>, and <b>Velvet Fuzz</b> — the WebGL normal-map shader responds live as you orbit!</li><li>Export BOTH your <b>Painted Color PNG</b> and your <b>3D Normal Map PNG</b> (for Nomad Sculpt, Blender, or Procreate 3D!).</li></ol>',
+          renderControls: (box) => {
+            box.innerHTML = `
+              <div class="slider-row">
+                <div class="slider-head"><span>3D Relief / Bump Depth (Live)</span><span id="gf6RelLbl">${Math.round(state.f6.relief*100)}%</span></div>
+                <input id="gf6RelSl" type="range" min="0" max="150" step="5" value="${Math.round(state.f6.relief*100)}" />
+              </div>
+              <div class="slider-row">
+                <div class="slider-head"><span>Sheen / Gloss (Live)</span><span id="gf6ShLbl">${Math.round(state.f6.sheen*100)}%</span></div>
+                <input id="gf6ShSl" type="range" min="0" max="100" step="5" value="${Math.round(state.f6.sheen*100)}" />
+              </div>
+              <div class="slider-row">
+                <div class="slider-head"><span>Fur / Feather Velvet Rim (Live)</span><span id="gf6VlLbl">${Math.round(state.f6.velvet*100)}%</span></div>
+                <input id="gf6VlSl" type="range" min="0" max="100" step="5" value="${Math.round(state.f6.velvet*100)}" />
+              </div>
+              <div class="row-btns">
+                <button id="gf6SaveCol" class="primary">💾 Color PNG</button>
+                <button id="gf6SaveNorm" class="indigo">🗺️ Normal PNG</button>
+              </div>`;
+            box.querySelector('#gf6RelSl').oninput = (e) => { state.f6.relief = (+e.target.value)/100; box.querySelector('#gf6RelLbl').textContent = `${e.target.value}%`; };
+            box.querySelector('#gf6ShSl').oninput = (e) => { state.f6.sheen = (+e.target.value)/100; box.querySelector('#gf6ShLbl').textContent = `${e.target.value}%`; };
+            box.querySelector('#gf6VlSl').oninput = (e) => { state.f6.velvet = (+e.target.value)/100; box.querySelector('#gf6VlLbl').textContent = `${e.target.value}%`; };
+            box.querySelector('#gf6SaveCol').onclick = () => document.getElementById('btnSavePaintedPng').click();
+            box.querySelector('#gf6SaveNorm').onclick = () => downloadNormalMapPNG();
+          }
+        }
+      ]
     }
   };
+
+  // ----- FLOW 6 REALISTIC PROCEDURAL SURFACE & NORMAL-MAP ENGINE -----
+  function syncNormalMapToGPU() {
+    if (!state.f6 || !state.f6.normalCanvas) return;
+    gl.bindTexture(gl.TEXTURE_2D, gpuBumpTex);
+    gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, state.f6.normalCanvas);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    state.f6.hasBump = true;
+    gl.flush();
+  }
+
+  function downloadNormalMapPNG() {
+    if (!state.f6 || !state.f6.normalCanvas) { showToast('Generate a Realistic Texture first to bake its Normal Map!'); return; }
+    const a = document.createElement('a');
+    a.href = state.f6.normalCanvas.toDataURL('image/png');
+    a.download = `${(state.mesh ? state.mesh.name : 'model').replace(/\s+/g, '_')}_${state.f6.surfType}_normal.png`;
+    a.click();
+    showToast('Downloaded 3D Normal Map PNG!');
+  }
+
+  function evalRealisticSurface2D(u, v, type, thickness) {
+    // Returns { h: height [0..1], tipT: root-to-tip [0..1], ao: micro-AO [0.25..1], cellId: hash [0..1] }
+    const th = Math.max(0.15, Math.min(0.95, thickness || 0.52));
+    if (type === 'fur') {
+      // Layered staggered anisotropic fur tufts with fine strand grooves & clumping
+      const clump = Math.sin(u * 2.3 + Math.sin(v * 1.4)) * 0.16;
+      const sx = (u + clump) * (4.2 - th * 2.2);
+      const sy = v * 1.65;
+      const row = Math.floor(sy);
+      const stagger = (row & 1) * 0.5;
+      const col = Math.floor(sx + stagger);
+      const fx = ((sx + stagger) - col) - 0.5;
+      const fy = sy - row; // 0 = root, 1 = tip
+      const cid = hash2D(col * 13.7, row * 29.3);
+      const widthAtY = (0.48 * th + 0.18) * (1.0 - fy * 0.72);
+      const strand = Math.max(0, 1.0 - Math.abs(fx) / Math.max(0.06, widthAtY));
+      const fine = 0.5 + 0.5 * Math.sin(fx * 28.0 + cid * 12.0);
+      const h = Math.pow(strand, 0.75) * (0.45 + 0.55 * fy) * (0.78 + 0.22 * fine);
+      const ao = 0.35 + 0.65 * Math.min(1, fy * 0.85 + strand * 0.45);
+      return { h, tipT: fy * 0.8 + strand * 0.2, ao, cellId: cid };
+    }
+    if (type === 'hair') {
+      // Long sleek flowing combed hair strands with gentle wave & glossy sheen
+      const wave = Math.sin(v * 2.2) * 0.22 + Math.sin(v * 5.1 + 1.2) * 0.06;
+      const freq = 9.5 - th * 5.5;
+      const sx = (u + wave) * freq;
+      const col = Math.floor(sx);
+      const fx = sx - col - 0.5;
+      const cid = hash2D(col * 17.1, Math.floor(v * 0.6) * 7.3);
+      const arch = Math.sqrt(Math.max(0, 1.0 - Math.min(1, fx * fx * 3.8)));
+      const micro = 0.5 + 0.5 * Math.sin(sx * 6.28318 * 2.0 + cid * 6.0);
+      const h = arch * (0.76 + 0.24 * micro);
+      const tipT = ((v * 0.35) % 1 + 1) % 1;
+      const ao = 0.45 + 0.55 * arch;
+      return { h, tipT: tipT * 0.65 + arch * 0.35, ao, cellId: cid };
+    }
+    if (type === 'scales') {
+      // Overlapping staggered reptile/dragon scale plates with central keel & dark skin gaps
+      const sy = v * 1.45;
+      const row = Math.floor(sy);
+      const stagger = (row & 1) * 0.5;
+      const sx = u * 1.35 + stagger;
+      const col = Math.floor(sx);
+      const fx = (sx - col) - 0.5;
+      const fy = (sy - row) - 0.5;
+      const cid = hash2D(col * 19.3, row * 37.1);
+      // Pointed shield/diamond distance
+      const d = Math.hypot(fx * (1.75 - th * 0.35), (fy + 0.12) * 1.35) + Math.abs(fx) * 0.22;
+      const rim = 0.52 + th * 0.14;
+      const mask = Math.max(0, Math.min(1, (rim - d) / 0.16));
+      const dome = Math.sqrt(Math.max(0, 1.0 - Math.min(1, (d / rim) * (d / rim))));
+      const keel = Math.exp(-Math.pow(fx * 7.5, 2)) * 0.18 * mask;
+      const h = (dome * 0.82 + keel) * mask;
+      const ao = 0.24 + 0.76 * Math.pow(mask, 0.7) * (0.55 + 0.45 * (fy + 0.5));
+      return { h, tipT: Math.max(0, Math.min(1, (fy + 0.5) * 0.7 + dome * 0.3)), ao, cellId: cid };
+    }
+    if (type === 'feathers') {
+      // Overlapping layered feather vanes with central quill (rachis) & angled diagonal barbs
+      const sy = v * 1.15;
+      const row = Math.floor(sy);
+      const stagger = (row & 1) * 0.5;
+      const sx = u * 1.7 + stagger;
+      const col = Math.floor(sx);
+      const fx = (sx - col) - 0.5;
+      const fy = sy - row; // 0 = base, 1 = tip
+      const cid = hash2D(col * 23.1, row * 41.7);
+      const width = (0.34 + th * 0.22) * Math.sin(Math.min(1, fy * 0.95 + 0.05) * Math.PI * 0.85);
+      const inVane = Math.max(0, Math.min(1, (width - Math.abs(fx)) / 0.09));
+      const quill = Math.exp(-Math.pow(fx * 18.0, 2)) * 0.32 * inVane;
+      const barbs = (0.5 + 0.5 * Math.sin((fy * 18.0 - Math.abs(fx) * 26.0) * 3.14159)) * 0.22 * inVane;
+      const h = (inVane * (0.45 + 0.35 * fy) + quill + barbs);
+      const ao = 0.28 + 0.72 * inVane * (0.4 + 0.6 * fy);
+      return { h, tipT: fy * 0.85 + quill * 0.4, ao, cellId: cid };
+    }
+    if (type === 'leaves') {
+      // Overlapping botanical leaves with pointed tips, midrib vein & branching lateral veins
+      const sy = v * 1.25;
+      const row = Math.floor(sy);
+      const stagger = (row & 1) * 0.5;
+      const sx = u * 1.25 + stagger;
+      const col = Math.floor(sx);
+      const fx = (sx - col) - 0.5;
+      const fy = sy - row;
+      const cid = hash2D(col * 31.7, row * 11.3);
+      const ang = (cid - 0.5) * 0.55;
+      const rx = fx * Math.cos(ang) - (fy - 0.5) * Math.sin(ang);
+      const ry = fx * Math.sin(ang) + (fy - 0.5) * Math.cos(ang) + 0.5;
+      const leafW = (0.32 + th * 0.22) * Math.sin(Math.max(0, Math.min(1, ry)) * Math.PI);
+      const mask = (ry >= 0 && ry <= 1) ? Math.max(0, Math.min(1, (leafW - Math.abs(rx)) / 0.07)) : 0;
+      const midrib = Math.exp(-Math.pow(rx * 22.0, 2)) * 0.25 * mask;
+      const sideVeins = Math.pow(0.5 + 0.5 * Math.sin((ry * 10.0 - Math.abs(rx) * 18.0) * Math.PI), 3) * 0.14 * mask;
+      const h = mask * (0.55 + 0.25 * Math.sin(ry * Math.PI)) + midrib + sideVeins;
+      const ao = 0.26 + 0.74 * mask * (0.5 + 0.5 * ry);
+      return { h, tipT: Math.max(0, Math.min(1, ry * 0.75 + midrib)), ao, cellId: cid };
+    }
+    if (type === 'bark') {
+      // Rugged tree bark ridges separated by deep dark jagged fissures + wood fiber grain
+      const warp = Math.sin(v * 1.8 + Math.sin(u * 2.1)) * 0.35;
+      const ridge1 = Math.abs(Math.sin((u + warp) * (3.2 - th * 1.4) * Math.PI));
+      const ridge2 = Math.abs(Math.sin((u * 2.1 - warp * 0.7) * Math.PI + Math.sin(v * 3.5) * 0.5));
+      const fissure = Math.pow(ridge1 * 0.65 + ridge2 * 0.35, 0.65);
+      const crack = fissure < (0.28 + (1 - th) * 0.14) ? fissure * 0.35 : fissure;
+      const fiber = (0.5 + 0.5 * Math.sin(u * 32.0 + v * 4.0)) * 0.12;
+      const h = Math.max(0, Math.min(1, crack * 0.88 + fiber));
+      const cid = hash2D(Math.floor(u * 3), Math.floor(v * 1.5));
+      return { h, tipT: h, ao: 0.22 + 0.78 * h, cellId: cid };
+    }
+    if (type === 'leather') {
+      // Pebbled Voronoi cellular hide grain
+      const ix = Math.floor(u * 2.2), iy = Math.floor(v * 2.2);
+      const fx = u * 2.2 - ix, fy = v * 2.2 - iy;
+      let d1 = 9, d2 = 9, bestCid = 0.5;
+      for (let dy = -1; dy <= 1; dy++) {
+        for (let dx = -1; dx <= 1; dx++) {
+          const cx = ix + dx, cy = iy + dy;
+          const jx = dx + 0.15 + 0.7 * hash2D(cx * 12.3, cy * 45.6);
+          const jy = dy + 0.15 + 0.7 * hash2D(cx * 78.9, cy * 19.4);
+          const d = Math.hypot(jx - fx, jy - fy);
+          if (d < d1) { d2 = d1; d1 = d; bestCid = hash2D(cx * 5.7, cy * 9.1); }
+          else if (d < d2) { d2 = d; }
+        }
+      }
+      const edge = Math.max(0, Math.min(1, (d2 - d1) / (0.14 + (1 - th) * 0.16)));
+      const dome = Math.pow(edge, 0.55);
+      return { h: dome, tipT: dome, ao: 0.38 + 0.62 * dome, cellId: bestCid };
+    }
+    // 'stone' — craggy sedimentary strata + micro-pitting
+    const n1 = Math.sin(u * 2.4 + Math.sin(v * 3.1)) * 0.5 + 0.5;
+    const n2 = Math.sin(v * (6.0 - th * 2.5) + n1 * 2.2) * 0.5 + 0.5;
+    const pit = hash2D(Math.floor(u * 12), Math.floor(v * 12)) > 0.88 ? 0.25 : 1.0;
+    const h = Math.max(0, Math.min(1, (n1 * 0.45 + n2 * 0.55) * pit));
+    return { h, tipT: h, ao: 0.35 + 0.65 * h, cellId: n1 };
+  }
+
+  function evalRealisticSurface3D(pos, norm, aoVal, cfg) {
+    const sc = cfg.size || 5.5;
+    const angRad = ((cfg.dirAngle || 0) * Math.PI) / 180;
+    const ca = Math.cos(angRad), sa = Math.sin(angRad);
+    // Rotate planar coordinates according to Flow Direction & Angle
+    const mapDir = (u, v) => {
+      let uu = u, vv = v;
+      if (cfg.dirMode === 'upward') vv = -v;
+      else if (cfg.dirMode === 'horizontal') { uu = v; vv = u; }
+      else if (cfg.dirMode === 'swirl') {
+        const sw = Math.sin(u * 1.4 + v * 1.4) * 0.55;
+        uu = u + sw; vv = v - sw * 0.6;
+      }
+      return [(uu * ca - vv * sa) * sc, (uu * sa + vv * ca) * sc];
+    };
+    const [ux, vx] = mapDir(pos[2], -pos[1]); // YZ plane (sides)
+    const [uy, vy] = mapDir(pos[0], pos[2]);  // XZ plane (top/bottom)
+    const [uz, vz] = mapDir(pos[0], -pos[1]); // XY plane (front/back)
+
+    const wx = Math.pow(Math.abs(norm[0]), 4), wy = Math.pow(Math.abs(norm[1]), 4), wz = Math.pow(Math.abs(norm[2]), 4);
+    const wSum = wx + wy + wz + 1e-6;
+    const bx = wx / wSum, by = wy / wSum, bz = wz / wSum;
+
+    const sx = evalRealisticSurface2D(ux, vx, cfg.surfType, cfg.thickness);
+    const sy = evalRealisticSurface2D(uy, vy, cfg.surfType, cfg.thickness);
+    const sz0 = evalRealisticSurface2D(uz, vz, cfg.surfType, cfg.thickness);
+
+    const h = sx.h * bx + sy.h * by + sz0.h * bz;
+    const tipT = sx.tipT * bx + sy.tipT * by + sz0.tipT * bz;
+    const microAO = sx.ao * bx + sy.ao * by + sz0.ao * bz;
+    const cid = sx.cellId * bx + sy.cellId * by + sz0.cellId * bz;
+
+    // Gradient mix factor
+    let gT = tipT;
+    if (cfg.gradMode === 'vertical') gT = Math.max(0, Math.min(1, 0.5 - pos[1] * 0.55));
+    else if (cfg.gradMode === 'spine') gT = Math.max(0, Math.min(1, 0.5 + pos[2] * 0.55));
+    else if (cfg.gradMode === 'crevice') gT = Math.max(0, Math.min(1, (aoVal - 0.45) / 0.65));
+
+    const cA = hexToRgbTuple(cfg.baseColor), cB = hexToRgbTuple(cfg.tipColor);
+    const toneJitter = (cid - 0.5) * 2.0 * (cfg.toneVar ?? 0.35);
+    const shade = (0.72 + 0.28 * microAO) * (0.82 + 0.18 * aoVal);
+    const r = clamp255((cA[0] + (cB[0] - cA[0]) * gT) * (1 + toneJitter * 0.28) * shade);
+    const g = clamp255((cA[1] + (cB[1] - cA[1]) * gT) * (1 + toneJitter * 0.22) * shade);
+    const b = clamp255((cA[2] + (cB[2] - cA[2]) * gT) * (1 - toneJitter * 0.18) * shade);
+    return { r, g, b, h, microAO };
+  }
+
+  function bakeRealisticSurfaceStudio() {
+    if (!state.mesh) return;
+    ensureUnwrappedForFlow(1);
+    const m = state.mesh;
+    const p = ensurePaintCanvas(true);
+    const ly = p.layers[p.activeLayerIdx] || p.layers[0];
+    const sz = p.res;
+    const img = ly.ctx.getImageData(0, 0, sz, sz);
+    const dst = img.data;
+    const cfg = state.f6;
+    const ao = computeVertexCreviceAO(m);
+    const b = getMeshBounds(m);
+    const invR = 1 / Math.max(0.1, b.radius);
+    const focusPid = (state.assembly && state.assembly.focusPartId >= 0) ? state.assembly.focusPartId : 0;
+    const selIsl = state.selectedIslandId || 0;
+
+    // Heightfield & micro-AO buffers for Sobel 3D Normal Map generation
+    const heightBuf = new Float32Array(sz * sz);
+    const aoBuf = new Float32Array(sz * sz);
+    const maskBuf = new Uint8Array(sz * sz);
+    aoBuf.fill(1.0);
+
+    for (let ti = 0; ti < m.triangles.length; ti++) {
+      if (m.capFlags && m.capFlags[ti]) continue;
+      if (cfg.scope === 'part' && m.partIDs && m.partIDs[ti] !== focusPid) continue;
+      if (cfg.scope === 'island' && m.islandIDs && m.islandIDs[ti] !== selIsl) continue;
+      const [i0, i1, i2] = m.triangles[ti];
+      const p0 = scale3(sub3(m.positions[i0], b.center), invR);
+      const p1 = scale3(sub3(m.positions[i1], b.center), invR);
+      const p2 = scale3(sub3(m.positions[i2], b.center), invR);
+      const n0 = m.normals[i0], n1 = m.normals[i1], n2 = m.normals[i2];
+      const ao0 = ao[i0], ao1 = ao[i1], ao2 = ao[i2];
+      const ub = ti * 6;
+      const ux0 = m.cornerUVs[ub]*sz, uy0 = (1 - m.cornerUVs[ub+1])*sz;
+      const ux1 = m.cornerUVs[ub+2]*sz, uy1 = (1 - m.cornerUVs[ub+3])*sz;
+      const ux2 = m.cornerUVs[ub+4]*sz, uy2 = (1 - m.cornerUVs[ub+5])*sz;
+      const areaUV = (ux1 - ux0)*(uy2 - uy0) - (ux2 - ux0)*(uy1 - uy0);
+      if (Math.abs(areaUV) < 0.04) continue;
+      const minX = Math.max(0, Math.floor(Math.min(ux0, ux1, ux2)) - 1), maxX = Math.min(sz - 1, Math.ceil(Math.max(ux0, ux1, ux2)) + 1);
+      const minY = Math.max(0, Math.floor(Math.min(uy0, uy1, uy2)) - 1), maxY = Math.min(sz - 1, Math.ceil(Math.max(uy0, uy1, uy2)) + 1);
+      for (let py = minY; py <= maxY; py++) {
+        for (let px = minX; px <= maxX; px++) {
+          const w0 = ((ux1 - px)*(uy2 - py) - (ux2 - px)*(uy1 - py)) / areaUV;
+          const w1 = ((ux2 - px)*(uy0 - py) - (ux0 - px)*(uy2 - py)) / areaUV;
+          const w2 = 1 - w0 - w1;
+          if (w0 < -0.05 || w1 < -0.05 || w2 < -0.05) continue;
+          const cw0 = Math.max(0, w0), cw1 = Math.max(0, w1), cw2 = Math.max(0, w2), cs = cw0 + cw1 + cw2 || 1;
+          const b0 = cw0/cs, b1 = cw1/cs, b2 = cw2/cs;
+          const wp = [p0[0]*b0 + p1[0]*b1 + p2[0]*b2, p0[1]*b0 + p1[1]*b1 + p2[1]*b2, p0[2]*b0 + p1[2]*b1 + p2[2]*b2];
+          const wn = norm3([n0[0]*b0 + n1[0]*b1 + n2[0]*b2, n0[1]*b0 + n1[1]*b1 + n2[1]*b2, n0[2]*b0 + n1[2]*b1 + n2[2]*b2]);
+          const wao = ao0*b0 + ao1*b1 + ao2*b2;
+          const res = evalRealisticSurface3D(wp, wn, wao, cfg);
+          const idx = py * sz + px;
+          const di = idx * 4;
+          dst[di] = res.r; dst[di + 1] = res.g; dst[di + 2] = res.b; dst[di + 3] = 255;
+          heightBuf[idx] = res.h;
+          aoBuf[idx] = res.microAO;
+          maskBuf[idx] = 1;
+        }
+      }
+    }
+    ly.ctx.putImageData(img, 0, 0);
+    p.hasStrokes = true;
+    compositePaintLayers();
+
+    // Build / update RGB Tangent-Space Normal Map + Micro-AO Alpha Canvas
+    const nc = cfg.normalCanvas || document.createElement('canvas');
+    if (nc.width !== sz || nc.height !== sz) {
+      nc.width = sz; nc.height = sz;
+      const nctx0 = nc.getContext('2d');
+      nctx0.fillStyle = 'rgb(128,128,255)';
+      nctx0.fillRect(0, 0, sz, sz);
+    }
+    const nctx = nc.getContext('2d');
+    const nImg = nctx.getImageData(0, 0, sz, sz);
+    const nd = nImg.data;
+    const strength = 4.2;
+    for (let y = 1; y < sz - 1; y++) {
+      const row = y * sz;
+      for (let x = 1; x < sz - 1; x++) {
+        const idx = row + x;
+        if (!maskBuf[idx]) continue;
+        const hL = maskBuf[idx - 1] ? heightBuf[idx - 1] : heightBuf[idx];
+        const hR = maskBuf[idx + 1] ? heightBuf[idx + 1] : heightBuf[idx];
+        const hU = maskBuf[idx - sz] ? heightBuf[idx - sz] : heightBuf[idx];
+        const hD = maskBuf[idx + sz] ? heightBuf[idx + sz] : heightBuf[idx];
+        const dx = (hL - hR) * strength;
+        const dy = (hU - hD) * strength;
+        const invL = 1 / Math.hypot(dx, dy, 1.0);
+        const di = idx * 4;
+        nd[di] = clamp255((dx * invL * 0.5 + 0.5) * 255);
+        nd[di + 1] = clamp255((dy * invL * 0.5 + 0.5) * 255);
+        nd[di + 2] = clamp255((invL * 0.5 + 0.5) * 255);
+        nd[di + 3] = clamp255(aoBuf[idx] * 255);
+      }
+    }
+    nctx.putImageData(nImg, 0, 0);
+    cfg.normalCanvas = nc;
+    syncNormalMapToGPU();
+
+    const ovT = document.getElementById('ovTex'), ovH = document.getElementById('ovHeat');
+    if (ovT) ovT.checked = true;
+    if (ovH) ovH.checked = false;
+    render2DUV();
+    showToast(`Generated realistic 3D "${cfg.surfType}" + live Normal/Bump relief! Orbit to see light catch the surface.`);
+  }
 
   function renderGuidedFlowUI() {
     const flowId = state.activeFlow;
