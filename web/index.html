@@ -184,19 +184,22 @@
   .app.focus-mode .topbar, .app.focus-mode .flow-bar, .app.focus-mode .wizard-bar, .app.focus-mode .dock { display: none !important; }
   .app.focus-mode { padding: 4px; gap: 4px; }
   .flow-bar {
-    display: flex; align-items: center; gap: 5px; padding: 4px 8px; flex-shrink: 0;
-    overflow-x: auto; scrollbar-width: none; background: rgba(15,23,42,0.72);
-    border: 1px solid var(--border); border-radius: 10px;
+    display: none; position: fixed; top: 52px; right: 12px; z-index: 35;
+    flex-direction: column; align-items: stretch; gap: 4px; padding: 8px;
+    width: min(290px, calc(100vw - 24px)); background: rgba(15,23,42,0.97);
+    border: 1px solid rgba(56,189,248,0.5); border-radius: 12px;
+    box-shadow: 0 16px 40px rgba(0,0,0,0.65);
   }
-  .flow-bar::-webkit-scrollbar { display: none; }
-  .flow-bar-lbl { font-size: 10px; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); white-space: nowrap; margin-right: 2px; }
+  .flow-bar.open { display: flex; }
+  .flow-bar-lbl { font-size: 10px; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; color: var(--accent); padding: 2px 4px 4px; border-bottom: 1px solid var(--border); }
   .flow-pill {
-    padding: 4px 9px; border-radius: 999px; font-size: 11px; font-weight: 600; white-space: nowrap;
-    border: 1px solid var(--border); background: rgba(255,255,255,0.05); color: #cbd5e1; cursor: pointer;
-    display: inline-flex; align-items: center; gap: 4px; transition: all 0.15s ease;
+    padding: 7px 10px; border-radius: 8px; font-size: 12px; font-weight: 600; text-align: left;
+    border: 1px solid transparent; background: rgba(255,255,255,0.04); color: #e2e8f0; cursor: pointer;
+    display: flex; flex-direction: column; gap: 1px; transition: all 0.14s ease;
   }
+  .flow-pill small { font-size: 10px; font-weight: 400; color: var(--muted); }
   .flow-pill:hover { background: rgba(56,189,248,0.14); color: #fff; }
-  .flow-pill.active { background: linear-gradient(135deg, rgba(14,165,233,0.38), rgba(45,212,191,0.34)); border-color: rgba(56,189,248,0.85); color: #fff; box-shadow: 0 0 10px rgba(56,189,248,0.22); }
+  .flow-pill.active { background: rgba(45,212,191,0.2); border-color: rgba(45,212,191,0.75); color: #fff; }
   #guidedFlowPane { display: none; flex-direction: column; gap: 8px; }
   .flow-stepper { display: grid; grid-template-columns: repeat(4, 1fr); gap: 3px; }
   .flow-step-dot {
@@ -258,10 +261,11 @@
     <span id="seamPauseBadge" class="badge pause" style="display:none;">Seam Paused — Rotating</span>
     <span id="lockBadge" class="badge">Unlocked</span>
     <div class="spacer"></div>
+    <button id="btnFlowsMenu" class="ico-btn indigo" title="Choose Painting &amp; Texture Workflow" data-help="Open the Procreate-style Workflow Menu: Freeze &amp; Paint, Coloring Book, Tailor's Pattern, Smart Materials, 2D Detail Loupe, or 3D Volumetric Fur &amp; Textures!"><span class="ico">🎨</span>Flows ▾</button>
     <button id="btnTopSlice" class="ico-btn primary" title="3D Split Tool (Split Model into Separate Models)" data-help="Open the 3D Split Tool to split your model into separate models anywhere, at any angle!"><span class="ico">✂️</span>Split</button>
-    <button id="btnFocusCanvas" class="ico-btn indigo" title="Full 2D+3D Screen" data-help="Hides toolbars &amp; panels so 100% of your iPad screen is dedicated to the 3D + 2D models!"><span class="ico">⛶</span>Full</button>
+    <button id="btnFocusCanvas" class="ico-btn" title="Full 2D+3D Screen" data-help="Hides toolbars &amp; panels so 100% of your iPad screen is dedicated to the 3D + 2D models!"><span class="ico">⛶</span>Full</button>
     <button id="btnToggleLeftDock" class="ico-btn active" title="Show/Hide Left Tools Panel" data-help="Collapse or expand the left Tools &amp; Steps panel."><span class="ico">🧰</span></button>
-    <button id="btnToggleInspector" class="ico-btn active" title="Show/Hide Wrap Quality Panel" data-help="Collapse or expand the right Wrap Quality &amp; Display panel."><span class="ico">📊</span></button>
+    <button id="btnToggleInspector" class="ico-btn" title="Show/Hide Wrap Quality &amp; Display Panel" data-help="Collapse or expand the right Wrap Quality &amp; Display panel."><span class="ico">📊</span></button>
     <button id="btnRefGuide" class="ico-btn" title="Map &amp; Seam Reference Guide" data-help="Opens a large Map &amp; Seam Guide with PNG export!"><span class="ico">🗺️</span></button>
     <button id="btnToggleUV" class="ico-btn active" title="Toggle 2D Skin View" data-help="Show or hide the flat 2D UV sheet beside the 3D model."><span class="ico">📐</span>2D</button>
     <button id="btnUndo" class="ico-btn" title="Undo" data-help="Undo your last seam cut, seam slide, or smooth stroke."><span class="ico">↩</span></button>
@@ -280,14 +284,14 @@
   </div>
 
   <div class="flow-bar" id="flowBar">
-    <span class="flow-bar-lbl">Flows:</span>
-    <button class="flow-pill active" data-flow="classic" title="Standard 4-step Load, Split/Wrap, Seams &amp; Export workflow">✨ Classic UV</button>
-    <button class="flow-pill" data-flow="f1" title="Flow 1: Freeze any 3D angle to a flat undistorted 2D canvas, paint crisp detail, then project onto 3D!">📸 1. Freeze &amp; Paint</button>
-    <button class="flow-pill" data-flow="f2" title="Flow 2: Bake soft 3D shading &amp; crevice AO onto the 2D skin like a coloring book so you recognize every feature!">🎨 2. Coloring Book</button>
-    <button class="flow-pill" data-flow="f3" title="Flow 3: Tailor's pattern unwrap with Exploded View and live Seam Continuation Ghost that wraps strokes across seams!">🧵 3. Tailor's Pattern</button>
-    <button class="flow-pill" data-flow="f4" title="Flow 4: Zero-seam 3D Tri-Planar Smart Materials &amp; crisp 3D Decals baked straight into the 2D atlas!">🪨 4. Smart Materials</button>
-    <button class="flow-pill" data-flow="f5" title="Flow 5: Hide UV clutter, paint in 3D, and tap any spot to open a magnified 2D Detail Loupe!">🔍 5. 3D + Detail Loupe</button>
-    <button class="flow-pill" data-flow="f6" title="Flow 6: Post-Wrap Realistic Surface &amp; Groom Studio — Fur, Hair, Scales, Feathers, Leaves, Bark &amp; Leather with live 3D Normal/Bump relief &amp; Sheen!">🦁 6. Realistic Textures</button>
+    <span class="flow-bar-lbl">Choose Your Workflow</span>
+    <button class="flow-pill active" data-flow="classic">✨ Classic 4-Step Studio<small>1. Model → 2. Wrap → 3. Paint → 4. Export</small></button>
+    <button class="flow-pill" data-flow="f1">📸 Freeze &amp; Paint (2D Projection)<small>Freeze any 3D angle, paint flat, project onto 3D</small></button>
+    <button class="flow-pill" data-flow="f2">🎨 Coloring-Book 2D Skin<small>Shaded 3D &amp; crevice AO guide under the 2D sheet</small></button>
+    <button class="flow-pill" data-flow="f3">🧵 Tailor's Pattern &amp; Seam Ghost<small>Exploded seam view + auto-bleed across seams</small></button>
+    <button class="flow-pill" data-flow="f4">🪨 Zero-Seam Smart Materials &amp; Decals<small>Tri-planar patterns &amp; crisp 3D surface stamps</small></button>
+    <button class="flow-pill" data-flow="f5">🔍 Pure 3D + 2D Detail Loupe<small>Hide UVs, paint in 3D, tap for magnified 2D loupe</small></button>
+    <button class="flow-pill" data-flow="f6">🦁 3D Volumetric Fur &amp; Realistic Textures<small>Real 3D shell fur, hair, scales, feathers, leaves &amp; bark</small></button>
   </div>
 
   <div class="wizard-bar" id="wizardBar">
@@ -655,7 +659,7 @@
       </div>
     </div>
 
-    <div id="rightDock" class="panel dock inspector">
+    <div id="rightDock" class="panel dock inspector collapsed">
       <div style="display:flex;align-items:center;justify-content:space-between;">
         <div class="sec-title">Wrap Quality</div>
         <button id="btnHideInspectorInDock" style="padding:2px 6px;font-size:10px;" title="Hide Wrap Quality panel">Hide &rsaquo;</button>
@@ -860,7 +864,7 @@
 (() => {
   'use strict';
   if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
-    navigator.serviceWorker.register('./sw.js?v=12').then((reg) => reg.update()).catch(() => {});
+    navigator.serviceWorker.register('./sw.js?v=13').then((reg) => reg.update()).catch(() => {});
     let swRefreshed = false;
     navigator.serviceWorker.addEventListener('controllerchange', () => {
       if (!swRefreshed) { swRefreshed = true; location.reload(); }
@@ -1175,23 +1179,15 @@
   }
 
   function buildTrainingBox() {
-    // Crisp beveled 10x10x10 subdivided cube (perfect for learning seams, box nets & splitting!)
-    const N = 10, pos = [], vMap = new Map(), quads = [], tris = [];
+    // Razor-sharp 6x6 subdivided architectural cube (exact 90° edges, zero clay rounding!)
+    const N = 6, pos = [], vMap = new Map(), quads = [], tris = [];
     const getV = (ix, iy, iz) => {
       const key = `${ix},${iy},${iz}`;
       if (vMap.has(key)) return vMap.get(key);
-      let x = (ix / N) * 2 - 1, y = (iy / N) * 2 - 1, z = (iz / N) * 2 - 1;
-      // Gentle smooth bevel on corners & edges
-      const r = 0.14;
-      const bx = Math.max(0, Math.abs(x) - (1 - r)), by = Math.max(0, Math.abs(y) - (1 - r)), bz = Math.max(0, Math.abs(z) - (1 - r));
-      const bl = Math.hypot(bx, by, bz);
-      if (bl > r) {
-        const sc = r / bl;
-        x = Math.sign(x) * ((1 - r) + bx * sc);
-        y = Math.sign(y) * ((1 - r) + by * sc);
-        z = Math.sign(z) * ((1 - r) + bz * sc);
-      }
-      const id = pos.length; pos.push([x * 0.95, (y + 1) * 0.95, z * 0.95]); vMap.set(key, id); return id;
+      const x = ((ix / N) * 2 - 1) * 0.92;
+      const y = ((iy / N) * 2) * 0.92;
+      const z = ((iz / N) * 2 - 1) * 0.92;
+      const id = pos.length; pos.push([x, y, z]); vMap.set(key, id); return id;
     };
     const emitFace = (fn) => {
       for (let u = 0; u < N; u++) for (let v = 0; v < N; v++) {
@@ -1199,39 +1195,95 @@
         quads.push([a, b, c, d]); tris.push([a, b, c], [a, c, d]);
       }
     };
-    emitFace((u, v) => getV(u, v, N));       // +Z
-    emitFace((u, v) => getV(N - u, v, 0));   // -Z
-    emitFace((u, v) => getV(N, v, N - u));   // +X
-    emitFace((u, v) => getV(0, v, u));       // -X
-    emitFace((u, v) => getV(u, N, N - v));   // +Y
-    emitFace((u, v) => getV(u, 0, v));       // -Y
+    emitFace((u, v) => getV(u, v, N));       // +Z (Front)
+    emitFace((u, v) => getV(N - u, v, 0));   // -Z (Back)
+    emitFace((u, v) => getV(N, v, N - u));   // +X (Right)
+    emitFace((u, v) => getV(0, v, u));       // -X (Left)
+    emitFace((u, v) => getV(u, N, N - v));   // +Y (Top)
+    emitFace((u, v) => getV(u, 0, v));       // -Y (Bottom)
     return createMesh('Training Box', pos, tris, quads);
   }
 
   function buildCottageHouse() {
-    const smin = (a, b, k) => { const h = Math.max(k - Math.abs(a - b), 0) / k; return Math.min(a, b) - h * h * k * 0.25; };
-    const sdBox = (px, py, pz, cx, cy, cz, bx, by, bz, r = 0.04) => {
-      const qx = Math.abs(px - cx) - bx, qy = Math.abs(py - cy) - by, qz = Math.abs(pz - cz) - bz;
-      return Math.hypot(Math.max(qx, 0), Math.max(qy, 0), Math.max(qz, 0)) + Math.min(Math.max(qx, Math.max(qy, qz)), 0) - r;
+    // Crisp, razor-sharp 1-piece watertight architectural house (exact 90° walls, 45° pitched gable roof & chimney — zero clay rounding!)
+    const pos = [], vMap = new Map(), quads = [], tris = [];
+    const Nx = 6, Ny = 6, Nz = 6; // Clean 6x6x6 architectural grid mapped onto a crisp gable-roof house prism
+    const W = 0.88, Hwall = 1.05, Hpeak = 1.82, D = 0.78;
+    const getV = (ix, iy, iz) => {
+      const key = `${ix},${iy},${iz}`;
+      if (vMap.has(key)) return vMap.get(key);
+      const tx = (ix / Nx) * 2 - 1; // -1..+1
+      const tz = (iz / Nz) * 2 - 1; // -1..+1
+      let x = tx * W;
+      let y = 0;
+      const z = tz * D;
+      if (iy <= 3) {
+        // Vertical walls: iy = 0..3 -> y = 0..Hwall
+        y = (iy / 3) * Hwall;
+      } else {
+        // Crisp pitched gable roof: iy = 4..6 tapers X cleanly toward the roof ridge (x=0, y=Hpeak)
+        const rt = (iy - 3) / 3; // 0..1 from eaves to ridge
+        const halfSpan = Math.max(0.05, W * (1 - rt * 0.94));
+        x = tx * halfSpan;
+        y = Hwall + rt * (Hpeak - Hwall);
+      }
+      const id = pos.length; pos.push([x, y, z]); vMap.set(key, id); return id;
     };
-    const houseSDF = (x, y, z) => {
-      // Main cottage walls
-      let d = sdBox(x, y, z, 0, 0.58, 0, 0.82, 0.55, 0.68, 0.03);
-      // Pitched gable roof prism with eaves overhang
-      const rx = Math.abs(x), ry = y - 1.12;
-      const roofSlope = Math.max((rx * 0.76 + ry * 0.65) - 0.72, -ry - 0.05);
-      const roofZ = Math.abs(z) - 0.80;
-      const roof = Math.max(roofSlope, roofZ) - 0.025;
-      d = smin(d, roof, 0.035);
-      // Chimney on right roof slope
-      const chim = sdBox(x, y, z, 0.45, 1.62, -0.22, 0.14, 0.34, 0.14, 0.02);
-      d = smin(d, chim, 0.03);
-      // Front porch canopy & step
-      const porch = sdBox(x, y, z, 0, 0.12, 0.84, 0.34, 0.10, 0.18, 0.02);
-      d = smin(d, porch, 0.025);
-      return d;
+    const emitFace = (fn) => {
+      for (let u = 0; u < Nx; u++) for (let v = 0; v < Ny; v++) {
+        const a = fn(u, v), b = fn(u + 1, v), c = fn(u + 1, v + 1), d = fn(u, v + 1);
+        quads.push([a, b, c, d]);
+      }
     };
-    return buildSDFSurfaceNetModel('Cottage House', houseSDF, [-1.20, -0.22, -1.05], [1.20, 2.20, 1.25], 0.095);
+    emitFace((u, v) => getV(u, v, Nz));       // +Z (Front gable wall)
+    emitFace((u, v) => getV(Nx - u, v, 0));   // -Z (Back gable wall)
+    emitFace((u, v) => getV(Nx, v, Nz - u));  // +X (Right wall + right roof slope)
+    emitFace((u, v) => getV(0, v, u));        // -X (Left wall + left roof slope)
+    emitFace((u, v) => getV(u, Ny, Nz - v));  // +Y (Roof ridge cap)
+    emitFace((u, v) => getV(u, 0, v));        // -Y (Flat floor)
+
+    // Extrude crisp rectangular Chimney out of 1 right-roof quad (on +X face, v=4, u=4) & Front Porch step (on +Z face, v=0, u=2..3)
+    const extrudeQuadAt = (qIdx, dir, dist) => {
+      const q = quads[qIdx];
+      if (!q) return;
+      const [a, b, c, d] = q;
+      const na = pos.length; pos.push(add3(pos[a], scale3(dir, dist)));
+      const nb = pos.length; pos.push(add3(pos[b], scale3(dir, dist)));
+      const nc = pos.length; pos.push(add3(pos[c], scale3(dir, dist)));
+      const nd = pos.length; pos.push(add3(pos[d], scale3(dir, dist)));
+      quads[qIdx] = [na, nb, nc, nd]; // Top cap of extrusion
+      quads.push([a, b, nb, na], [b, c, nc, nb], [c, d, nd, nc], [d, a, na, nd]);
+    };
+    // Find a right-roof slope quad (centered around x > 0.3, y > 1.25, z < 0) for the chimney
+    let chimIdx = -1, bestChimD = Infinity;
+    for (let qi = 0; qi < quads.length; qi++) {
+      const [a, b, c, d] = quads[qi];
+      const cx = (pos[a][0] + pos[b][0] + pos[c][0] + pos[d][0]) * 0.25;
+      const cy = (pos[a][1] + pos[b][1] + pos[c][1] + pos[d][1]) * 0.25;
+      const cz = (pos[a][2] + pos[b][2] + pos[c][2] + pos[d][2]) * 0.25;
+      if (cx > 0.2 && cy > Hwall + 0.1) {
+        const dist = Math.hypot(cx - 0.45, cy - 1.42, cz + 0.25);
+        if (dist < bestChimD) { bestChimD = dist; chimIdx = qi; }
+      }
+    }
+    if (chimIdx >= 0) extrudeQuadAt(chimIdx, [0, 1, 0], 0.46);
+
+    // Find a front-wall door recess/porch quad (centered around x=0, y=0.2, z=D)
+    let porchIdx = -1, bestPorchD = Infinity;
+    for (let qi = 0; qi < quads.length; qi++) {
+      const [a, b, c, d] = quads[qi];
+      const cx = (pos[a][0] + pos[b][0] + pos[c][0] + pos[d][0]) * 0.25;
+      const cy = (pos[a][1] + pos[b][1] + pos[c][1] + pos[d][1]) * 0.25;
+      const cz = (pos[a][2] + pos[b][2] + pos[c][2] + pos[d][2]) * 0.25;
+      if (cz > D - 0.02 && cy < Hwall * 0.5) {
+        const dist = Math.hypot(cx, cy - 0.18);
+        if (dist < bestPorchD) { bestPorchD = dist; porchIdx = qi; }
+      }
+    }
+    if (porchIdx >= 0) extrudeQuadAt(porchIdx, [0, 0, 1], 0.24);
+
+    for (const [a, b, c, d] of quads) tris.push([a, b, c], [a, c, d]);
+    return createMesh('Cottage House', pos, tris, quads);
   }
 
   function buildOrganicApple() {
@@ -3728,11 +3780,150 @@
     return stdUV;
   }
 
+  function tryUnfoldPlanarOrBoxNet(mesh, isl) {
+    // Exact isometric unfolder for flat/planar faces AND hinged architectural box nets (0% distortion, exact squares/rectangles — NEVER circles!)
+    const nTris = isl.localTris.length;
+    if (nTris < 1) return null;
+    const faceN = new Array(nTris);
+    let avgN = [0, 0, 0];
+    for (let li = 0; li < nTris; li++) {
+      const [i0, i1, i2] = mesh.triangles[isl.triIndices[li]];
+      const cr = cross3(sub3(mesh.positions[i1], mesh.positions[i0]), sub3(mesh.positions[i2], mesh.positions[i0]));
+      const l = len3(cr);
+      faceN[li] = l > 1e-9 ? scale3(cr, 1 / l) : [0, 1, 0];
+      avgN = add3(avgN, cr);
+    }
+    const avgLen = len3(avgN);
+    const meanN = avgLen > 1e-9 ? scale3(avgN, 1 / avgLen) : [0, 1, 0];
+    let minDot = 1.0;
+    for (let li = 0; li < nTris; li++) minDot = Math.min(minDot, dot3(faceN[li], meanN));
+
+    // Case A: Single planar face (e.g., cube side, house wall, gable, roof slope, flat base)
+    if (minDot > 0.94) {
+      // Align tangent U to the dominant straight edge direction on this plane for neat upright rectangles!
+      let bestDir = null, bestLen = 0;
+      const upRef = Math.abs(meanN[1]) < 0.9 ? [0, 1, 0] : [1, 0, 0];
+      for (let li = 0; li < nTris; li++) {
+        const [i0, i1, i2] = mesh.triangles[isl.triIndices[li]];
+        for (const [a, b] of [[i0, i1], [i1, i2], [i2, i0]]) {
+          const d = sub3(mesh.positions[b], mesh.positions[a]);
+          const dl = len3(d);
+          if (dl > bestLen) {
+            const proj = sub3(d, scale3(meanN, dot3(d, meanN)));
+            const pl = len3(proj);
+            if (pl > 1e-5) { bestLen = dl; bestDir = scale3(proj, 1 / pl); }
+          }
+        }
+      }
+      const T = bestDir || norm3(cross3(upRef, meanN));
+      const B = norm3(cross3(meanN, T));
+      const luv = isl.l2g.map((gvi) => {
+        const p = mesh.positions[gvi];
+        return [dot3(p, T), dot3(p, B)];
+      });
+      // Verify positive 2D orientation
+      let signedA = 0;
+      for (const [a, b, c] of isl.localTris) {
+        signedA += (luv[b][0] - luv[a][0]) * (luv[c][1] - luv[a][1]) - (luv[b][1] - luv[a][1]) * (luv[c][0] - luv[a][0]);
+      }
+      if (signedA < 0) for (const uv of luv) uv[0] = -uv[0];
+      isl._shapeInfo = { type: 'Plane', confidence: 1, usedPrimitive: true };
+      return luv;
+    }
+
+    // Case B: Hinged planar net (e.g. 1-piece Cube Cross Net or hinged house walls):
+    // Check if island consists of flat patches joined at sharp hinges (no curved organic bowl)
+    const eMap = new Map();
+    for (let li = 0; li < nTris; li++) {
+      const t = isl.localTris[li];
+      for (const [a, b] of [[t[0], t[1]], [t[1], t[2]], [t[2], t[0]]]) {
+        const ek = edgeKey(a, b);
+        if (!eMap.has(ek)) eMap.set(ek, []);
+        eMap.get(ek).push(li);
+      }
+    }
+    let flatOrSharp = 0, totalIntEdges = 0;
+    for (const adj of eMap.values()) {
+      if (adj.length === 2) {
+        totalIntEdges++;
+        const d = dot3(faceN[adj[0]], faceN[adj[1]]);
+        if (d > 0.96 || d < 0.78) flatOrSharp++;
+      }
+    }
+    if (totalIntEdges < 4 || flatOrSharp / totalIntEdges < 0.88) return null;
+
+    // Rigid isometric BFS unfolding across shared edges
+    const luv = new Array(isl.l2g.length).fill(null);
+    const visitedTri = new Uint8Array(nTris);
+    const t0 = isl.localTris[0];
+    const p0 = mesh.positions[isl.l2g[t0[0]]], p1 = mesh.positions[isl.l2g[t0[1]]], p2 = mesh.positions[isl.l2g[t0[2]]];
+    const e01 = sub3(p1, p0), e02 = sub3(p2, p0), len01 = len3(e01);
+    if (len01 < 1e-8) return null;
+    const uAxis = scale3(e01, 1 / len01);
+    const n0 = norm3(cross3(e01, e02));
+    const vAxis = cross3(n0, uAxis);
+    luv[t0[0]] = [0, 0];
+    luv[t0[1]] = [len01, 0];
+    luv[t0[2]] = [dot3(e02, uAxis), dot3(e02, vAxis)];
+    visitedTri[0] = 1;
+    const queue = [0];
+    let head = 0;
+    while (head < queue.length) {
+      const cur = queue[head++];
+      const ct = isl.localTris[cur];
+      for (const [a, b] of [[ct[0], ct[1]], [ct[1], ct[2]], [ct[2], ct[0]]]) {
+        const adj = eMap.get(edgeKey(a, b));
+        if (!adj || adj.length !== 2) continue;
+        const nb = adj[0] === cur ? adj[1] : adj[0];
+        if (visitedTri[nb]) continue;
+        const nt = isl.localTris[nb];
+        // Find shared edge orientation in nb: (u0, u1) -> third vertex w
+        let w = -1, u0 = -1, u1 = -1;
+        for (let k = 0; k < 3; k++) {
+          const va = nt[k], vb = nt[(k + 1) % 3], vc = nt[(k + 2) % 3];
+          if ((va === a && vb === b) || (va === b && vb === a)) { u0 = va; u1 = vb; w = vc; break; }
+        }
+        if (w < 0 || !luv[u0] || !luv[u1]) continue;
+        const P0 = mesh.positions[isl.l2g[u0]], P1 = mesh.positions[isl.l2g[u1]], PW = mesh.positions[isl.l2g[w]];
+        const E = sub3(P1, P0), EL = len3(E);
+        if (EL < 1e-8) continue;
+        const dir3 = scale3(E, 1 / EL);
+        const rel = sub3(PW, P0);
+        const along = dot3(rel, dir3);
+        const perpVec = sub3(rel, scale3(dir3, along));
+        const perp = len3(perpVec);
+        const A2 = luv[u0], B2 = luv[u1];
+        const d2x = B2[0] - A2[0], d2y = B2[1] - A2[1], d2l = Math.hypot(d2x, d2y);
+        if (d2l < 1e-8) continue;
+        const tx = d2x / d2l, ty = d2y / d2l;
+        // Positive orientation for (u0, u1, w): rotate (tx, ty) +90° -> (-ty, tx)
+        const cand = [A2[0] + tx * along - ty * perp, A2[1] + ty * along + tx * perp];
+        if (!luv[w]) luv[w] = cand;
+        visitedTri[nb] = 1;
+        queue.push(nb);
+      }
+    }
+    if (luv.some((v) => !v)) return null;
+    // Verify 0 foldovers AND reasonable non-overlapping area ratio
+    let sumTriA = 0, loX = Infinity, loY = Infinity, hiX = -Infinity, hiY = -Infinity;
+    for (const [a, b, c] of isl.localTris) {
+      const area2 = 0.5 * ((luv[b][0] - luv[a][0]) * (luv[c][1] - luv[a][1]) - (luv[b][1] - luv[a][1]) * (luv[c][0] - luv[a][0]));
+      if (area2 <= 1e-9) return null; // Foldover -> fall back cleanly
+      sumTriA += area2;
+      for (const k of [a, b, c]) { loX = Math.min(loX, luv[k][0]); loY = Math.min(loY, luv[k][1]); hiX = Math.max(hiX, luv[k][0]); hiY = Math.max(hiY, luv[k][1]); }
+    }
+    // Check that no two non-adjacent planar face centroids landed on top of each other
+    const boxArea = (hiX - loX) * (hiY - loY);
+    if (boxArea < sumTriA * 0.92) return null; // Overlap detected -> fall back
+    isl._shapeInfo = { type: 'BoxNet', confidence: 1, usedPrimitive: true };
+    return luv;
+  }
+
   function unwrapIslandsInto(mesh, islands, relaxPercent = 70, fast = false, useSmartShapes = true) {
     mesh.islandShapes = new Map();
     for (const isl of islands) {
       for (const ti of isl.triIndices) mesh.islandIDs[ti] = isl.id;
-      const luv = solveIslandZeroFoldover(mesh, isl, relaxPercent, fast, useSmartShapes);
+      const luv = tryUnfoldPlanarOrBoxNet(mesh, isl) || solveIslandZeroFoldover(mesh, isl, relaxPercent, fast, useSmartShapes);
       mesh.islandShapes.set(isl.id, isl._shapeInfo || { type: 'Organic', confidence: 1, usedPrimitive: false });
       if (luv) for (let li = 0; li < isl.triIndices.length; li++) {
         const gti = isl.triIndices[li], lt = isl.localTris[li], b = gti*6;
@@ -4016,8 +4207,96 @@
     return { name: `Smart Tubes (${islands.length} pc${islands.length===1?'':'s'})`, seams: seamSet };
   }
 
+  function detectHardSurfaceArchitecturalSeams(mesh, topo, maxPieces) {
+    // Detects sharp architectural creases (> 38 deg) for Cubes, Houses, Boxes, and hard-surface OBJ/GLB models!
+    const tc = mesh.triangles.length;
+    if (tc < 12) return null;
+    const triN = new Array(tc), triArea = new Float32Array(tc);
+    let totalArea = 0;
+    for (let ti = 0; ti < tc; ti++) {
+      const [a, b, c] = mesh.triangles[ti];
+      const cr = cross3(sub3(mesh.positions[b], mesh.positions[a]), sub3(mesh.positions[c], mesh.positions[a]));
+      const l = len3(cr);
+      triArea[ti] = 0.5 * l; totalArea += triArea[ti];
+      triN[ti] = l > 1e-9 ? scale3(cr, 1 / l) : [0, 1, 0];
+    }
+    const sharpEdges = new Set();
+    for (const [ek, adj] of topo.e2t.entries()) {
+      if (adj.length === 2) {
+        if (dot3(triN[adj[0]], triN[adj[1]]) < 0.78) sharpEdges.add(ek);
+      }
+    }
+    if (sharpEdges.size < 6) return null;
+    // Flood-fill planar charts bounded by sharpEdges
+    const chartOf = new Int32Array(tc).fill(-1);
+    const charts = [];
+    for (let ti = 0; ti < tc; ti++) {
+      if (chartOf[ti] >= 0 || (mesh.capFlags && mesh.capFlags[ti])) continue;
+      const cid = charts.length, stack = [ti], tris = [];
+      let area = 0, nx = 0, ny = 0, nz = 0;
+      chartOf[ti] = cid;
+      while (stack.length) {
+        const cur = stack.pop();
+        tris.push(cur); area += triArea[cur];
+        nx += triN[cur][0] * triArea[cur]; ny += triN[cur][1] * triArea[cur]; nz += triN[cur][2] * triArea[cur];
+        const [a, b, c] = mesh.triangles[cur];
+        for (const ek of [edgeKey(a, b), edgeKey(b, c), edgeKey(c, a)]) {
+          if (sharpEdges.has(ek)) continue;
+          const adj = topo.e2t.get(ek);
+          if (!adj) continue;
+          for (const nb of adj) if (chartOf[nb] < 0 && !(mesh.capFlags && mesh.capFlags[nb])) { chartOf[nb] = cid; stack.push(nb); }
+        }
+      }
+      const meanN = norm3([nx, ny, nz]);
+      let alignedArea = 0;
+      for (const t of tris) if (dot3(triN[t], meanN) > 0.92) alignedArea += triArea[t];
+      charts.push({ id: cid, tris, area, meanN, planarRatio: area > 1e-9 ? alignedArea / area : 0 });
+    }
+    if (charts.length < 4 || charts.length > 64) return null;
+    let planarArea = 0;
+    for (const ch of charts) if (ch.planarRatio > 0.85) planarArea += ch.area;
+    if (planarArea / Math.max(1e-9, totalArea) < 0.72) return null;
+
+    // Build chart adjacency map (shared sharp edge chains between pairs of charts)
+    const pairEdges = new Map();
+    for (const ek of sharpEdges) {
+      const adj = topo.e2t.get(ek);
+      if (!adj || adj.length !== 2) continue;
+      const c0 = chartOf[adj[0]], c1 = chartOf[adj[1]];
+      if (c0 < 0 || c1 < 0 || c0 === c1) continue;
+      const pk = c0 < c1 ? `${c0}:${c1}` : `${c1}:${c0}`;
+      if (!pairEdges.has(pk)) pairEdges.set(pk, { c0: Math.min(c0, c1), c1: Math.max(c0, c1), edges: [], len: 0 });
+      const rec = pairEdges.get(pk);
+      rec.edges.push(ek);
+      const [u, v] = parseEdge(ek);
+      rec.len += len3(sub3(mesh.positions[v], mesh.positions[u]));
+    }
+    const seams = new Set(sharpEdges);
+    // If user wants fewer pieces than planar faces (e.g. 1-piece Cube Box Net!), hinge-merge across longest shared edges
+    if (charts.length > maxPieces) {
+      const parent = charts.map((_, i) => i);
+      const find = (x) => parent[x] === x ? x : (parent[x] = find(parent[x]));
+      let curCount = charts.length;
+      const links = [...pairEdges.values()].sort((a, b) => b.len - a.len);
+      for (const lk of links) {
+        if (curCount <= maxPieces) break;
+        const r0 = find(lk.c0), r1 = find(lk.c1);
+        if (r0 === r1) continue; // Never create a cycle (keeps flat box net unfoldable!)
+        parent[r0] = r1;
+        for (const ek of lk.edges) seams.delete(ek);
+        curCount--;
+      }
+    }
+    const finalIsls = extractIslands(mesh, topo, seams);
+    return { name: `Smart Hard-Surface (${finalIsls.length} flat pcs)`, seams };
+  }
+
   function generateLayoutSeams(mesh, topo, maxPieces, variantIdx) {
     const union = (...lists) => { const s = new Set(); for (const list of lists) for (const e of list) s.add(e); return s; };
+    if (!mesh.demoGuides) {
+      const arch = detectHardSurfaceArchitecturalSeams(mesh, topo, maxPieces);
+      if (arch) return arch;
+    }
     if (mesh.demoGuides) {
       const g = mesh.demoGuides, v = ((variantIdx % 4) + 4) % 4;
       if (maxPieces === 1) {
@@ -4299,6 +4578,54 @@
       vec3 col = mix(uColor.rgb, vec3(0.95, 0.98, 1.0), clamp(grid * 0.35 + border * 0.75, 0.0, 1.0));
       gl_FragColor = vec4(col, alpha);
     }`;
+  // Real 3D Volumetric Shell Fur / Hair / Feathers / Foliage Shader (12 extruded 3D shell layers!)
+  const vsFur = `
+    attribute vec3 aPos, aExplode, aNorm; attribute vec2 aUV; attribute float aCls, aHi;
+    uniform mat4 uMVP, uMV; uniform float uExplode;
+    uniform mediump float uShellT, uFurLen, uFurDroop;
+    uniform mediump vec3 uFurDir;
+    varying vec3 vWorldPos, vNorm; varying vec2 vUV; varying float vCls, vHi;
+    void main() {
+      vec3 p3d = aPos + aExplode * uExplode;
+      vec3 disp = aNorm * (uShellT * uFurLen) + uFurDir * (uShellT * uShellT * uFurDroop);
+      gl_Position = uMVP * vec4(p3d + disp, 1.0);
+      vWorldPos = aPos;
+      vNorm = normalize((uMV * vec4(aNorm, 0.0)).xyz);
+      vUV = aUV; vCls = aCls; vHi = aHi;
+    }`;
+  const fsFur = `
+    precision mediump float;
+    varying vec3 vWorldPos, vNorm; varying vec2 vUV; varying float vCls, vHi;
+    uniform sampler2D uTex;
+    uniform mediump float uShellT, uFurScale, uFurThick;
+    uniform mediump vec3 uColRoot, uColTip;
+    float h3(vec3 p) {
+      return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453);
+    }
+    void main() {
+      if (vHi < -0.5 || vCls < -0.5) discard;
+      vec3 cellPos = vWorldPos * uFurScale;
+      vec3 id = floor(cellPos);
+      vec3 f = fract(cellPos) - 0.5;
+      float rnd = h3(id);
+      float rnd2 = h3(id + vec3(17.3, 9.1, 4.7));
+      vec3 jitter = vec3(rnd - 0.5, rnd2 - 0.5, fract(rnd * 13.7) - 0.5) * 0.42;
+      float d = length(f - jitter);
+      float maxLen = 0.42 + rnd * 0.58;
+      if (uShellT > maxLen) discard;
+      float taper = max(0.03, (1.0 - (uShellT / maxLen)) * (0.24 + uFurThick * 0.42));
+      if (d > taper) discard;
+      vec3 n = normalize(vNorm);
+      float ndotl = max(0.0, dot(n, normalize(vec3(0.45, 0.72, 0.65))));
+      float rim = pow(max(0.0001, 1.0 - clamp(abs(n.z), 0.0, 1.0)), 2.0) * 0.42;
+      float ao = 0.34 + 0.66 * uShellT;
+      vec4 texC = texture2D(uTex, vec2(vUV.x, 1.0 - vUV.y));
+      vec3 strandCol = mix(uColRoot, uColTip, clamp(uShellT * 1.15, 0.0, 1.0));
+      strandCol = mix(strandCol, texC.rgb, 0.38);
+      strandCol *= (0.88 + rnd2 * 0.24);
+      vec3 lit = strandCol * (0.32 + ndotl * 0.64 + rim) * ao;
+      gl_FragColor = vec4(lit, 1.0);
+    }`;
   function compileProg(vsSrc, fsSrc) {
     const sh = (t, s) => {
       const o = gl.createShader(t); gl.shaderSource(o, s); gl.compileShader(o);
@@ -4309,7 +4636,7 @@
     if (!gl.getProgramParameter(p, gl.LINK_STATUS)) console.error('PROG_ERR:', gl.getProgramInfoLog(p));
     return p;
   }
-  const progMesh = compileProg(vsMesh, fsMesh), progLine = compileProg(vsLine, fsLine), progSheet = compileProg(vsSheet, fsSheet);
+  const progMesh = compileProg(vsMesh, fsMesh), progLine = compileProg(vsLine, fsLine), progSheet = compileProg(vsSheet, fsSheet), progFurShell = compileProg(vsFur, fsFur);
   const meshBuf = { pos: gl.createBuffer(), explode: gl.createBuffer(), flat: gl.createBuffer(), norm: gl.createBuffer(), flatNorm: gl.createBuffer(), uv: gl.createBuffer(), bary: gl.createBuffer(), cls: gl.createBuffer(), str: gl.createBuffer(), hi: gl.createBuffer(), count: 0 };
   const lineBuf = { pos: gl.createBuffer(), explode: gl.createBuffer(), flat: gl.createBuffer(), col: gl.createBuffer(), count: 0 };
   const sheetBuf = { pos: gl.createBuffer(), uv: gl.createBuffer(), count: 0 };
@@ -4374,6 +4701,7 @@
       surfType: 'fur', baseColor: '#7c4a26', tipColor: '#e6b87a',
       gradMode: 'strand', toneVar: 0.35, dirMode: 'gravity', dirAngle: 0,
       size: 5.5, thickness: 0.52, relief: 0.85, sheen: 0.35, velvet: 0.75,
+      volumetricOn: false, furLen: 0.065, furDroop: 0.045,
       scope: 'all', hasBump: false, normalCanvas: null
     }
   };
@@ -4862,6 +5190,17 @@
     const pids = m.partIDs;
     const iids = m.islandIDs;
     const focusPid = (state.assembly && state.assembly.focusPartId >= 0) ? state.assembly.focusPartId : -1;
+    // Precompute face normals & vertex->tris adjacency for crisp Auto-Crease Hard-Edge Normals (> 38 deg)
+    const faceN3D = new Array(tc);
+    const v2t = Array.from({ length: m.positions.length }, () => []);
+    for (let ti = 0; ti < tc; ti++) {
+      const [a, b, c] = m.triangles[ti];
+      const cr = cross3(sub3(m.positions[b], m.positions[a]), sub3(m.positions[c], m.positions[a]));
+      const l = len3(cr);
+      faceN3D[ti] = l > 1e-9 ? scale3(cr, 1 / l) : [0, 1, 0];
+      v2t[a].push(ti); v2t[b].push(ti); v2t[c].push(ti);
+    }
+    const hasQuads = Boolean(state.topo && state.topo.e2q && state.topo.e2q.size > 0);
     for (let ti = 0; ti < tc; ti++) {
       const tri = m.triangles[ti], td = d.perTri[ti] || { cls: 0, stretch: 0 };
       const pid = pids ? pids[ti] : 0;
@@ -4880,8 +5219,25 @@
         const cr = cross3(sub3(f1, f0), sub3(f2, f0));
         if (len3(cr) > 1e-7) { fn = norm3(cr); if (fn[2] < 0) fn = scale3(fn, -1); }
       }
+      // Hide internal quad diagonal edges so Mesh Grid shows pure Blender-style SQUARES, not triangles!
+      const hideOpp = [false, false, false];
+      if (hasQuads) {
+        if (!state.topo.e2q.has(edgeKey(tri[1], tri[2]))) hideOpp[0] = true;
+        if (!state.topo.e2q.has(edgeKey(tri[2], tri[0]))) hideOpp[1] = true;
+        if (!state.topo.e2q.has(edgeKey(tri[0], tri[1]))) hideOpp[2] = true;
+      }
+      const fN = faceN3D[ti];
       for (let c = 0; c < 3; c++) {
-        const vi = tri[c], p = m.positions[vi], n = m.normals[vi], o = ti*3+c;
+        const vi = tri[c], p = m.positions[vi], o = ti*3+c;
+        // Auto-crease normal: smooth across curved faces (< 38 deg), razor-sharp across 90°/45° architectural edges!
+        let nx = 0, ny = 0, nz = 0;
+        const adjTris = v2t[vi];
+        for (let k = 0; k < adjTris.length; k++) {
+          const an = faceN3D[adjTris[k]];
+          if (dot3(an, fN) > 0.78) { nx += an[0]; ny += an[1]; nz += an[2]; }
+        }
+        const nLen = Math.hypot(nx, ny, nz);
+        const n = nLen > 1e-6 ? [nx / nLen, ny / nLen, nz / nLen] : fN;
         const u = m.cornerUVs[o*2], v = m.cornerUVs[o*2+1];
         const pz = hasPeaks ? m.cornerPeakZ[o] * flatScale : 0;
         pos[o*3]=p[0]; pos[o*3+1]=p[1]; pos[o*3+2]=p[2];
@@ -4889,7 +5245,11 @@
         flat[o*3]=(u - 0.5)*flatScale; flat[o*3+1]=(v - 0.5)*flatScale; flat[o*3+2]=pz;
         norm[o*3]=n[0]; norm[o*3+1]=n[1]; norm[o*3+2]=n[2];
         flatNorm[o*3]=fn[0]; flatNorm[o*3+1]=fn[1]; flatNorm[o*3+2]=fn[2];
-        uv[o*2]=u; uv[o*2+1]=v; bary[o*3+c]=1; cls[o]=td.cls; str[o]=td.stretch; hi[o]=hiVal;
+        uv[o*2]=u; uv[o*2+1]=v;
+        bary[o*3]     = (c === 0 || hideOpp[0]) ? 1 : 0;
+        bary[o*3 + 1] = (c === 1 || hideOpp[1]) ? 1 : 0;
+        bary[o*3 + 2] = (c === 2 || hideOpp[2]) ? 1 : 0;
+        cls[o]=td.cls; str[o]=td.stretch; hi[o]=hiVal;
       }
     }
     const bind = (b, arr) => { gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, arr, gl.STATIC_DRAW); };
@@ -5886,9 +6246,16 @@
   document.getElementById('slMaxPieces').oninput = (e) => {
     state.maxPieces = +e.target.value;
     document.getElementById('lblMaxPieces').textContent = state.maxPieces === 1 ? '1 piece (Single)' : `Up to ${state.maxPieces} pieces`;
-    applyLayoutAndUnwrap(true);
+    const btn = document.getElementById('btnShuffleLayout');
+    if (btn) btn.textContent = `✨ Apply Wrap (${state.maxPieces} ${state.maxPieces === 1 ? 'piece' : 'pcs'})`;
   };
-  document.getElementById('btnShuffleLayout').onclick = () => { state.layoutVariant = (state.layoutVariant + 1) % 4; applyLayoutAndUnwrap(true); showToast(`${state.layoutName} • 0 foldovers`); };
+  document.getElementById('btnShuffleLayout').onclick = () => {
+    state.layoutVariant = (state.layoutVariant + 1) % 4;
+    applyLayoutAndUnwrap(true);
+    const btn = document.getElementById('btnShuffleLayout');
+    if (btn) btn.textContent = '✨ Auto-Wrap / Try Next Layout';
+    showToast(`${state.layoutName} • ${state.dist ? state.dist.overall.toFixed(1) : '0.0'}% distortion • 0 foldovers`);
+  };
   document.getElementById('ovSmartShapes').onchange = (e) => {
     if (state.mesh && state.mesh.lockedChecksum) {
       e.target.checked = state.smartShapes;
@@ -5896,27 +6263,25 @@
       return;
     }
     state.smartShapes = e.target.checked;
-    if (state.mesh) {
+    if (state.mesh && !state.mesh.isUnseamed) {
       applyLayoutAndUnwrap(false);
-      if (state.smartShapes && state.mesh.islandShapes) {
-        let tubes = 0, flats = 0, org = 0;
-        for (const info of state.mesh.islandShapes.values()) {
-          if (info.type === 'Tube' && info.usedPrimitive) tubes++;
-          else if ((info.type === 'Plane' || info.type === 'Shell') && info.usedPrimitive) flats++;
-          else org++;
-        }
-        showToast(`Smart Shape Fit ON — ${tubes} tube${tubes===1?'':'s'}, ${flats} flat/shell, ${org} organic`);
-      } else {
-        showToast('Smart Shape Fit OFF — pure organic unwrap');
-      }
+      showToast(state.smartShapes ? 'Smart Shape Fit ON — flat/box & tube unwraps' : 'Smart Shape Fit OFF — pure organic unwrap');
     }
   };
-  document.getElementById('slGap').oninput = (e) => { state.marginPct = +e.target.value; document.getElementById('lblGap').textContent = `${state.marginPct}%`; applyLayoutAndUnwrap(false); };
-  document.getElementById('slRelax').oninput = (e) => { state.relaxPct = +e.target.value; document.getElementById('lblRelax').textContent = `${state.relaxPct}%`; applyLayoutAndUnwrap(false); };
+  document.getElementById('slGap').oninput = (e) => {
+    state.marginPct = +e.target.value;
+    document.getElementById('lblGap').textContent = `${state.marginPct}% (tap Re-Wrap)`;
+  };
+  document.getElementById('slRelax').oninput = (e) => {
+    state.relaxPct = +e.target.value;
+    document.getElementById('lblRelax').textContent = `${state.relaxPct}% (tap Re-Wrap)`;
+  };
   document.getElementById('slPeakRelief').oninput = (e) => {
     state.peakReliefPct = +e.target.value;
     document.getElementById('lblPeakRelief').textContent = state.peakReliefPct === 0 ? '0% (Flat)' : `${state.peakReliefPct}% Peaked`;
-    if (!state.mesh) return;
+  };
+  document.getElementById('slPeakRelief').onchange = () => {
+    if (!state.mesh || state.mesh.isUnseamed) return;
     compute25DPeakRelief(state.mesh, state.peakReliefPct);
     state.dist = analyzeDistortion(state.mesh);
     syncAllUI(); uploadMeshBuffers(); uploadLineBuffers(); render2DUV();
@@ -8443,6 +8808,35 @@
       const f6s = state.f6 || {};
       gl.uniform4f(gl.getUniformLocation(progMesh,'uSurf'), f6s.hasBump ? 1.0 : 0.0, f6s.relief ?? 0.85, f6s.sheen ?? 0.35, f6s.velvet ?? 0.0);
       gl.drawArrays(gl.TRIANGLES, 0, meshBuf.count);
+      // Real 12-Layer 3D Volumetric Shell Fur / Hair / Feathers / Foliage Pass!
+      if (f6s.volumetricOn && flattenFactor < 0.06 && document.getElementById('ovTex').checked) {
+        gl.useProgram(progFurShell);
+        const bindF = (name, buf, size) => { const loc = gl.getAttribLocation(progFurShell, name); if (loc < 0) return; gl.bindBuffer(gl.ARRAY_BUFFER, buf); gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, size, gl.FLOAT, false, 0, 0); };
+        bindF('aPos', meshBuf.pos, 3); bindF('aExplode', meshBuf.explode, 3); bindF('aNorm', meshBuf.norm, 3);
+        bindF('aUV', meshBuf.uv, 2); bindF('aCls', meshBuf.cls, 1); bindF('aHi', meshBuf.hi, 1);
+        gl.uniformMatrix4fv(gl.getUniformLocation(progFurShell, 'uMVP'), false, mvp);
+        gl.uniformMatrix4fv(gl.getUniformLocation(progFurShell, 'uMV'), false, mv);
+        gl.uniform1f(gl.getUniformLocation(progFurShell, 'uExplode'), explodeFactor);
+        const mb = state.mesh ? getMeshBounds(state.mesh) : { radius: 1.0 };
+        const radScale = Math.max(0.3, mb.radius);
+        gl.uniform1f(gl.getUniformLocation(progFurShell, 'uFurLen'), (f6s.furLen ?? 0.065) * radScale);
+        gl.uniform1f(gl.getUniformLocation(progFurShell, 'uFurDroop'), (f6s.furDroop ?? 0.045) * radScale);
+        const dirVec = f6s.dirMode === 'upward' ? [0, 1, 0] : (f6s.dirMode === 'horizontal' ? [1, 0, -0.4] : [0, -1, -0.35]);
+        gl.uniform3f(gl.getUniformLocation(progFurShell, 'uFurDir'), dirVec[0], dirVec[1], dirVec[2]);
+        gl.uniform1f(gl.getUniformLocation(progFurShell, 'uFurScale'), (f6s.size ?? 5.5) * 8.0 / radScale);
+        gl.uniform1f(gl.getUniformLocation(progFurShell, 'uFurThick'), f6s.thickness ?? 0.52);
+        const cR = hexToRgbTuple(f6s.baseColor || '#7c4a26'), cT = hexToRgbTuple(f6s.tipColor || '#e6b87a');
+        gl.uniform3f(gl.getUniformLocation(progFurShell, 'uColRoot'), cR[0]/255, cR[1]/255, cR[2]/255);
+        gl.uniform3f(gl.getUniformLocation(progFurShell, 'uColTip'), cT[0]/255, cT[1]/255, cT[2]/255);
+        gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, gpuTex);
+        gl.uniform1i(gl.getUniformLocation(progFurShell, 'uTex'), 0);
+        const locShellT = gl.getUniformLocation(progFurShell, 'uShellT');
+        const shells = 12;
+        for (let sh = 1; sh <= shells; sh++) {
+          gl.uniform1f(locShellT, sh / shells);
+          gl.drawArrays(gl.TRIANGLES, 0, meshBuf.count);
+        }
+      }
       if (lineBuf.count > 0) {
         gl.useProgram(progLine);
         const bindL = (name, buf, size) => { const loc = gl.getAttribLocation(progLine, name); if (loc < 0) return; gl.bindBuffer(gl.ARRAY_BUFFER, buf); gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, size, gl.FLOAT, false, 0, 0); };
@@ -9788,9 +10182,18 @@
         },
         {
           label: '4. Relief',
-          inst: '<b>Stage 4 — Live 3D Relief, Sheen &amp; Export:</b><ol><li>Drag <b>3D Relief Depth</b>, <b>Gloss / Sheen</b>, and <b>Velvet Fuzz</b> — the WebGL normal-map shader responds live as you orbit!</li><li>Export BOTH your <b>Painted Color PNG</b> and your <b>3D Normal Map PNG</b> (for Nomad Sculpt, Blender, or Procreate 3D!).</li></ol>',
+          inst: '<b>Stage 4 — Live 3D Volumetric Fur, Relief &amp; Export:</b><ol><li>Toggle <b>3D Volumetric Shells</b> ON for real physical 3D fur/hair/feathers/leaves protruding off the silhouette!</li><li>Drag <b>Fur Length</b>, <b>Gravity Droop</b>, <b>3D Relief</b> &amp; <b>Sheen</b> live at 60fps as you orbit!</li></ol>',
           renderControls: (box) => {
             box.innerHTML = `
+              <label class="toggle"><span>🦁 3D Volumetric Fur Shells (Live)</span><input type="checkbox" id="gf6VolChk" ${state.f6.volumetricOn ? 'checked' : ''} /></label>
+              <div class="slider-row">
+                <div class="slider-head"><span>3D Strand Length (Live)</span><span id="gf6LenLbl">${Math.round((state.f6.furLen||0.065)*1000)}</span></div>
+                <input id="gf6LenSl" type="range" min="15" max="160" step="5" value="${Math.round((state.f6.furLen||0.065)*1000)}" />
+              </div>
+              <div class="slider-row">
+                <div class="slider-head"><span>Gravity Droop (Live)</span><span id="gf6DrpLbl">${Math.round((state.f6.furDroop||0.045)*1000)}</span></div>
+                <input id="gf6DrpSl" type="range" min="0" max="120" step="5" value="${Math.round((state.f6.furDroop||0.045)*1000)}" />
+              </div>
               <div class="slider-row">
                 <div class="slider-head"><span>3D Relief / Bump Depth (Live)</span><span id="gf6RelLbl">${Math.round(state.f6.relief*100)}%</span></div>
                 <input id="gf6RelSl" type="range" min="0" max="150" step="5" value="${Math.round(state.f6.relief*100)}" />
@@ -9799,17 +10202,15 @@
                 <div class="slider-head"><span>Sheen / Gloss (Live)</span><span id="gf6ShLbl">${Math.round(state.f6.sheen*100)}%</span></div>
                 <input id="gf6ShSl" type="range" min="0" max="100" step="5" value="${Math.round(state.f6.sheen*100)}" />
               </div>
-              <div class="slider-row">
-                <div class="slider-head"><span>Fur / Feather Velvet Rim (Live)</span><span id="gf6VlLbl">${Math.round(state.f6.velvet*100)}%</span></div>
-                <input id="gf6VlSl" type="range" min="0" max="100" step="5" value="${Math.round(state.f6.velvet*100)}" />
-              </div>
               <div class="row-btns">
                 <button id="gf6SaveCol" class="primary">💾 Color PNG</button>
                 <button id="gf6SaveNorm" class="indigo">🗺️ Normal PNG</button>
               </div>`;
+            box.querySelector('#gf6VolChk').onchange = (e) => { state.f6.volumetricOn = e.target.checked; };
+            box.querySelector('#gf6LenSl').oninput = (e) => { state.f6.furLen = (+e.target.value)/1000; box.querySelector('#gf6LenLbl').textContent = e.target.value; };
+            box.querySelector('#gf6DrpSl').oninput = (e) => { state.f6.furDroop = (+e.target.value)/1000; box.querySelector('#gf6DrpLbl').textContent = e.target.value; };
             box.querySelector('#gf6RelSl').oninput = (e) => { state.f6.relief = (+e.target.value)/100; box.querySelector('#gf6RelLbl').textContent = `${e.target.value}%`; };
             box.querySelector('#gf6ShSl').oninput = (e) => { state.f6.sheen = (+e.target.value)/100; box.querySelector('#gf6ShLbl').textContent = `${e.target.value}%`; };
-            box.querySelector('#gf6VlSl').oninput = (e) => { state.f6.velvet = (+e.target.value)/100; box.querySelector('#gf6VlLbl').textContent = `${e.target.value}%`; };
             box.querySelector('#gf6SaveCol').onclick = () => document.getElementById('btnSavePaintedPng').click();
             box.querySelector('#gf6SaveNorm').onclick = () => downloadNormalMapPNG();
           }
@@ -10120,6 +10521,7 @@
     }
     nctx.putImageData(nImg, 0, 0);
     cfg.normalCanvas = nc;
+    cfg.volumetricOn = ['fur', 'hair', 'feathers', 'leaves'].includes(cfg.surfType);
     syncNormalMapToGPU();
 
     const ovT = document.getElementById('ovTex'), ovH = document.getElementById('ovHeat');
@@ -10182,8 +10584,27 @@
     }
   }
 
+  const flowBarEl = document.getElementById('flowBar');
+  const btnFlowsMenuEl = document.getElementById('btnFlowsMenu');
+  if (btnFlowsMenuEl && flowBarEl) {
+    btnFlowsMenuEl.onclick = (e) => {
+      e.stopPropagation();
+      flowBarEl.classList.toggle('open');
+      btnFlowsMenuEl.classList.toggle('active', flowBarEl.classList.contains('open'));
+    };
+    document.addEventListener('pointerdown', (e) => {
+      if (flowBarEl.classList.contains('open') && !flowBarEl.contains(e.target) && e.target !== btnFlowsMenuEl && !btnFlowsMenuEl.contains(e.target)) {
+        flowBarEl.classList.remove('open');
+        btnFlowsMenuEl.classList.remove('active');
+      }
+    });
+  }
   document.querySelectorAll('#flowBar .flow-pill').forEach((btn) => {
-    btn.onclick = () => setActiveFlow(btn.dataset.flow);
+    btn.onclick = () => {
+      if (flowBarEl) flowBarEl.classList.remove('open');
+      if (btnFlowsMenuEl) btnFlowsMenuEl.classList.remove('active');
+      setActiveFlow(btn.dataset.flow);
+    };
   });
   document.getElementById('btnFlowExitClassic').onclick = () => setActiveFlow('classic');
   document.getElementById('btnFlowPrev').onclick = () => {
@@ -10222,7 +10643,7 @@
   }
 
   window.addEventListener('resize', () => render2DUV());
-  setWizardStep(2);
+  setWizardStep(1);
   loadDefaultProject27();
   requestAnimationFrame(render);
 })();
