@@ -444,19 +444,22 @@
         <div id="partFocusBar"></div>
         <canvas id="glCanvas" class="vp-canvas"></canvas>
         <canvas id="lassoCanvas" class="vp-canvas" style="position:absolute;inset:0;pointer-events:none;z-index:3;"></canvas>
-        <!-- Flow 1: Freeze & Paint Camera-Projected 2D Canvas Overlay -->
+        <!-- Flow 1: Freeze & Paint Camera-Projected 2D Canvas Overlay (with Animated 3D-to-Flat Unfold!) -->
         <div id="f1Overlay">
           <canvas id="f1SnapCanvas"></canvas>
+          <canvas id="f1FlatCanvas" style="pointer-events:none;"></canvas>
           <canvas id="f1PaintCanvas"></canvas>
           <div id="f1Toolbar">
-            <span style="font-weight:800;color:#38bdf8;">📸 Frozen 2D Canvas</span>
-            <input id="f1Color" type="color" value="#ef4444" title="Brush Color" style="width:26px;height:22px;border:1px solid #475569;border-radius:5px;background:#0f172a;cursor:pointer;" />
-            <label style="display:flex;align-items:center;gap:3px;"><span>Size</span><input id="f1Size" type="range" min="2" max="60" value="14" style="width:52px;" /></label>
-            <label style="display:flex;align-items:center;gap:3px;"><span>Guide</span><input id="f1Onion" type="range" min="15" max="100" value="80" style="width:44px;" /></label>
-            <button id="f1BtnErase" style="padding:3px 7px;font-size:11px;">🧽 Erase</button>
-            <button id="f1BtnClear" style="padding:3px 7px;font-size:11px;">Clear</button>
-            <button id="f1BtnProject" class="primary" style="padding:4px 10px;font-size:11px;">🎯 Project onto 3D</button>
-            <button id="f1BtnCancel" style="padding:3px 7px;font-size:11px;">&times; Unfreeze</button>
+            <span style="font-weight:800;color:#38bdf8;">📸 Freeze &amp; Paint</span>
+            <button id="f1BtnUnfold" class="indigo" style="padding:3px 8px;font-size:11px;" title="Animate the facing 3D surface into a flat 2D skin right over the 3D background!">🎬 Unfold Flat</button>
+            <label style="display:flex;align-items:center;gap:3px;" title="Scrub 3D View → Flat 2D Unfold"><span>Flat</span><input id="f1UnfoldSl" type="range" min="0" max="100" value="0" style="width:52px;" /></label>
+            <input id="f1Color" type="color" value="#ef4444" title="Brush Color" style="width:24px;height:22px;border:1px solid #475569;border-radius:5px;background:#0f172a;cursor:pointer;" />
+            <label style="display:flex;align-items:center;gap:3px;"><span>Sz</span><input id="f1Size" type="range" min="2" max="60" value="14" style="width:46px;" /></label>
+            <label style="display:flex;align-items:center;gap:3px;" title="3D Background Opacity"><span>3D BG</span><input id="f1Onion" type="range" min="10" max="100" value="65" style="width:42px;" /></label>
+            <button id="f1BtnErase" style="padding:3px 6px;font-size:11px;">🧽</button>
+            <button id="f1BtnClear" style="padding:3px 6px;font-size:11px;">Clear</button>
+            <button id="f1BtnProject" class="primary" style="padding:4px 9px;font-size:11px;">🎯 Project to 3D</button>
+            <button id="f1BtnCancel" style="padding:3px 6px;font-size:11px;">&times;</button>
           </div>
         </div>
         <!-- Flow 5: Interactive 2D Detail Loupe Floating Window -->
@@ -864,7 +867,7 @@
 (() => {
   'use strict';
   if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
-    navigator.serviceWorker.register('./sw.js?v=13').then((reg) => reg.update()).catch(() => {});
+    navigator.serviceWorker.register('./sw.js?v=14').then((reg) => reg.update()).catch(() => {});
     let swRefreshed = false;
     navigator.serviceWorker.addEventListener('controllerchange', () => {
       if (!swRefreshed) { swRefreshed = true; location.reload(); }
@@ -4291,6 +4294,112 @@
     return { name: `Smart Hard-Surface (${finalIsls.length} flat pcs)`, seams };
   }
 
+  function generateCleanOrganicBilateralSeams(mesh, topo, maxPieces, variantIdx) {
+    // Clean, predictable studio seam layouts (Left/Right bilateral, Belly slit, Top/Bottom, Front/Back)
+    // Runs independently per split part (M1, M2, ...) so ALL split models get clean seams!
+    const v = ((variantIdx % 4) + 4) % 4;
+    const partMap = new Map();
+    for (let ti = 0; ti < mesh.triangles.length; ti++) {
+      if (mesh.capFlags && mesh.capFlags[ti]) continue;
+      const pid = mesh.partIDs ? mesh.partIDs[ti] : 0;
+      if (!partMap.has(pid)) partMap.set(pid, []);
+      partMap.get(pid).push(ti);
+    }
+    const seams = new Set();
+    const numParts = Math.max(1, partMap.size);
+    const perPartBudget = Math.max(1, Math.floor(maxPieces / numParts));
+    const names = ['Clean Bilateral (L/R)', 'Top / Bottom Split', 'Front / Back Split', 'Belly + Zones'];
+
+    for (const [pid, partTris] of partMap.entries()) {
+      if (partTris.length < 4) continue;
+      let lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity];
+      const triSet = new Set(partTris);
+      const triCent = new Map();
+      for (const ti of partTris) {
+        const [a, b, c] = mesh.triangles[ti];
+        const pa = mesh.positions[a], pb = mesh.positions[b], pc = mesh.positions[c];
+        for (const p of [pa, pb, pc]) for (let k = 0; k < 3; k++) { lo[k] = Math.min(lo[k], p[k]); hi[k] = Math.max(hi[k], p[k]); }
+        triCent.set(ti, [(pa[0] + pb[0] + pc[0]) / 3, (pa[1] + pb[1] + pc[1]) / 3, (pa[2] + pb[2] + pc[2]) / 3]);
+      }
+      const ctr = [(lo[0] + hi[0]) * 0.5, (lo[1] + hi[1]) * 0.5, (lo[2] + hi[2]) * 0.5];
+      const span = [Math.max(1e-4, hi[0] - lo[0]), Math.max(1e-4, hi[1] - lo[1]), Math.max(1e-4, hi[2] - lo[2])];
+
+      const addPlaneSeam = (axis, cutVal, filterFn = null) => {
+        for (const ti of partTris) {
+          const [a, b, c] = mesh.triangles[ti];
+          const c0 = triCent.get(ti);
+          for (const ek of [edgeKey(a, b), edgeKey(b, c), edgeKey(c, a)]) {
+            const adj = topo.e2t.get(ek);
+            if (!adj || adj.length !== 2) continue;
+            const nb = adj[0] === ti ? adj[1] : adj[0];
+            if (!triSet.has(nb) || nb < ti) continue;
+            const c1 = triCent.get(nb);
+            if ((c0[axis] < cutVal) !== (c1[axis] < cutVal)) {
+              if (!filterFn || filterFn(c0, c1)) seams.add(ek);
+            }
+          }
+        }
+      };
+
+      if (perPartBudget === 1) {
+        const cutAxis = v === 1 ? 1 : (v === 2 ? 2 : 0);
+        const hiddenFilter = (c0, c1) => {
+          const my = (c0[1] + c1[1]) * 0.5;
+          const mz = (c0[2] + c1[2]) * 0.5;
+          if (v === 0 || v === 3) return my < ctr[1] + span[1] * 0.14;
+          if (v === 1) return mz < ctr[2] + span[2] * 0.15;
+          return my < ctr[1] + span[1] * 0.25;
+        };
+        addPlaneSeam(cutAxis, ctr[cutAxis], hiddenFilter);
+      } else {
+        const primaryAxis = v === 1 ? 1 : (v === 2 ? 2 : 0);
+        addPlaneSeam(primaryAxis, ctr[primaryAxis]);
+        if (perPartBudget >= 3) {
+          const longAxis = span[2] >= span[1] && span[2] >= span[0] ? 2 : (span[1] >= span[0] ? 1 : 0);
+          const secAxis = longAxis !== primaryAxis ? longAxis : (primaryAxis === 2 ? 1 : 2);
+          if (perPartBudget >= 6) {
+            addPlaneSeam(secAxis, lo[secAxis] + span[secAxis] * 0.34);
+            addPlaneSeam(secAxis, lo[secAxis] + span[secAxis] * 0.67);
+          } else {
+            addPlaneSeam(secAxis, ctr[secAxis]);
+          }
+        }
+      }
+    }
+
+    // Guarantee every closed component has at least one opening slit for 0-foldover unwrap
+    const initIsls = extractIslands(mesh, topo, seams);
+    for (const isl of initIsls) {
+      let hasBoundary = false;
+      const compVerts = new Set();
+      for (const ti of isl.triIndices) {
+        const [a, b, c] = mesh.triangles[ti];
+        compVerts.add(a); compVerts.add(b); compVerts.add(c);
+        for (const ek of [edgeKey(a, b), edgeKey(b, c), edgeKey(c, a)]) {
+          if (seams.has(ek) || (topo.e2t.get(ek)?.length || 0) < 2) { hasBoundary = true; break; }
+        }
+        if (hasBoundary) break;
+      }
+      if (hasBoundary || compVerts.size < 4) continue;
+      const vertsArr = [...compVerts];
+      let lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity];
+      for (const vi of vertsArr) { const p = mesh.positions[vi]; for (let k = 0; k < 3; k++) { lo[k] = Math.min(lo[k], p[k]); hi[k] = Math.max(hi[k], p[k]); } }
+      const spans = [hi[0] - lo[0], hi[1] - lo[1], hi[2] - lo[2]];
+      const axis = spans[0] >= spans[1] && spans[0] >= spans[2] ? 0 : (spans[1] >= spans[2] ? 1 : 2);
+      let vMin = vertsArr[0], vMax = vertsArr[0];
+      for (const vi of vertsArr) {
+        if (mesh.positions[vi][axis] < mesh.positions[vMin][axis]) vMin = vi;
+        if (mesh.positions[vi][axis] > mesh.positions[vMax][axis]) vMax = vi;
+      }
+      if (vMin !== vMax) {
+        const slit = shortestEdgePath(mesh, topo, vMin, vMax, false);
+        for (const ek of slit) seams.add(ek);
+      }
+    }
+    const finalIsls = extractIslands(mesh, topo, seams);
+    return { name: `${perPartBudget === 1 ? 'Clean Belly Slit' : names[v]} (${finalIsls.length} pcs)`, seams };
+  }
+
   function generateLayoutSeams(mesh, topo, maxPieces, variantIdx) {
     const union = (...lists) => { const s = new Set(); for (const list of lists) for (const e of list) s.add(e); return s; };
     if (!mesh.demoGuides) {
@@ -4322,75 +4431,7 @@
       }
       return { name: `${chosen.name} (${islands.length} pcs)`, seams: seamSet };
     }
-    const res = detectTubeLimbsAndSeams(mesh, topo, maxPieces, variantIdx);
-    // Guarantee every closed sub-component (multi-part OBJ/GLB) gets an opening meridian slit for 0-foldover disk unwrap!
-    const initIsls = extractIslands(mesh, topo, res.seams);
-    for (const isl of initIsls) {
-      let hasBoundary = false;
-      const compVerts = new Set();
-      for (const ti of isl.triIndices) {
-        const [a, b, c] = mesh.triangles[ti];
-        compVerts.add(a); compVerts.add(b); compVerts.add(c);
-        for (const ek of [edgeKey(a, b), edgeKey(b, c), edgeKey(c, a)]) {
-          if (res.seams.has(ek) || (topo.e2t.get(ek)?.length || 0) < 2) { hasBoundary = true; break; }
-        }
-        if (hasBoundary) break;
-      }
-      if (hasBoundary || compVerts.size < 4) continue;
-      // Pick two opposing extremes along the component's longest axis and cut a clean slit between them
-      const vertsArr = [...compVerts];
-      let lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity];
-      for (const vi of vertsArr) { const p = mesh.positions[vi]; for (let k = 0; k < 3; k++) { lo[k] = Math.min(lo[k], p[k]); hi[k] = Math.max(hi[k], p[k]); } }
-      const spans = [hi[0] - lo[0], hi[1] - lo[1], hi[2] - lo[2]];
-      const axis = spans[0] >= spans[1] && spans[0] >= spans[2] ? 0 : (spans[1] >= spans[2] ? 1 : 2);
-      let vMin = vertsArr[0], vMax = vertsArr[0];
-      for (const vi of vertsArr) {
-        if (mesh.positions[vi][axis] < mesh.positions[vMin][axis]) vMin = vi;
-        if (mesh.positions[vi][axis] > mesh.positions[vMax][axis]) vMax = vi;
-      }
-      if (vMin !== vMax) {
-        const slit = shortestEdgePath(mesh, topo, vMin, vMax, false);
-        for (const ek of slit) res.seams.add(ek);
-      }
-    }
-    // Starfish Limb-Relief Spanning Tree: unzip long uncut limbs/extremities (legs, arms, tail) without adding extra pieces!
-    const reliefIsls = extractIslands(mesh, topo, res.seams);
-    for (const isl of reliefIsls) {
-      if (isl.triIndices.length < 180) continue;
-      const islVerts = new Set(), islAdj = new Map(), seamVerts = new Set();
-      for (const ti of isl.triIndices) {
-        const [a, b, c] = mesh.triangles[ti];
-        for (const v of [a, b, c]) { islVerts.add(v); if (!islAdj.has(v)) islAdj.set(v, new Set()); }
-        for (const [u, v] of [[a, b], [b, c], [c, a]]) {
-          islAdj.get(u).add(v); islAdj.get(v).add(u);
-          const ek = edgeKey(u, v);
-          if (res.seams.has(ek) || (topo.e2t.get(ek)?.length || 0) < 2) { seamVerts.add(u); seamVerts.add(v); }
-        }
-      }
-      if (!seamVerts.size) continue;
-      for (let branch = 0; branch < 6; branch++) {
-        const dist = new Map(), prev = new Map(), q = [];
-        for (const sv of seamVerts) { dist.set(sv, 0); q.push(sv); }
-        let qi = 0, farV = -1, maxD = 0;
-        while (qi < q.length) {
-          const u = q[qi++], du = dist.get(u);
-          if (du > maxD) { maxD = du; farV = u; }
-          for (const nb of islAdj.get(u)) {
-            if (!dist.has(nb)) { dist.set(nb, du + 1); prev.set(nb, u); q.push(nb); }
-          }
-        }
-        if (farV < 0 || maxD < 9) break;
-        // Trace back from limb tip to existing seam tree (strictly cycle-free -> piece count unchanged!)
-        let cur = farV;
-        while (prev.has(cur) && !seamVerts.has(cur)) {
-          const p = prev.get(cur);
-          res.seams.add(edgeKey(cur, p));
-          seamVerts.add(cur);
-          cur = p;
-        }
-      }
-    }
-    return res;
+    return generateCleanOrganicBilateralSeams(mesh, topo, maxPieces, variantIdx);
   }
 
   function suggestNextSeamCut(mesh, topo, distReport) {
@@ -4578,16 +4619,18 @@
       vec3 col = mix(uColor.rgb, vec3(0.95, 0.98, 1.0), clamp(grid * 0.35 + border * 0.75, 0.0, 1.0));
       gl_FragColor = vec4(col, alpha);
     }`;
-  // Real 3D Volumetric Shell Fur / Hair / Feathers / Foliage Shader (12 extruded 3D shell layers!)
+  // Real 3D Volumetric Shell Fur / Flowing Hair / Drooping Leaves / Swept Feathers Shader (12 extruded 3D shell layers!)
   const vsFur = `
     attribute vec3 aPos, aExplode, aNorm; attribute vec2 aUV; attribute float aCls, aHi;
     uniform mat4 uMVP, uMV; uniform float uExplode;
-    uniform mediump float uShellT, uFurLen, uFurDroop;
+    uniform mediump float uShellT, uFurLen, uFurDroop, uFurCurl;
     uniform mediump vec3 uFurDir;
     varying vec3 vWorldPos, vNorm; varying vec2 vUV; varying float vCls, vHi;
     void main() {
       vec3 p3d = aPos + aExplode * uExplode;
-      vec3 disp = aNorm * (uShellT * uFurLen) + uFurDir * (uShellT * uShellT * uFurDroop);
+      float wave = sin(aPos.y * 9.0 + aPos.z * 6.0 + uShellT * 4.5) * uFurCurl * uShellT * uFurLen * 0.7;
+      vec3 side = normalize(cross(abs(uFurDir.y) < 0.9 ? vec3(0.0, 1.0, 0.0) : vec3(1.0, 0.0, 0.0), uFurDir));
+      vec3 disp = aNorm * (uShellT * uFurLen) + uFurDir * (uShellT * uShellT * uFurDroop) + side * wave;
       gl_Position = uMVP * vec4(p3d + disp, 1.0);
       vWorldPos = aPos;
       vNorm = normalize((uMV * vec4(aNorm, 0.0)).xyz);
@@ -4597,32 +4640,50 @@
     precision mediump float;
     varying vec3 vWorldPos, vNorm; varying vec2 vUV; varying float vCls, vHi;
     uniform sampler2D uTex;
-    uniform mediump float uShellT, uFurScale, uFurThick;
+    uniform mediump float uShellT, uFurScale, uFurThick, uShapeKind;
     uniform mediump vec3 uColRoot, uColTip;
     float h3(vec3 p) {
       return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453);
     }
     void main() {
       if (vHi < -0.5 || vCls < -0.5) discard;
-      vec3 cellPos = vWorldPos * uFurScale;
+      // Shape-specific cell proportions:
+      // 0 = Tufted Fur, 1 = Flowing Hair (elongated wisps), 2 = Drooping Leaves (broad flat blades), 3 = Swept Feathers (fanned vanes)
+      vec3 scaleStretch = vec3(1.0);
+      if (uShapeKind > 0.5 && uShapeKind < 1.5) scaleStretch = vec3(1.65, 0.55, 1.65);
+      else if (uShapeKind >= 1.5 && uShapeKind < 2.5) scaleStretch = vec3(0.55, 0.72, 0.55);
+      else if (uShapeKind >= 2.5) scaleStretch = vec3(0.95, 0.62, 0.95);
+      vec3 cellPos = vWorldPos * uFurScale * scaleStretch;
       vec3 id = floor(cellPos);
       vec3 f = fract(cellPos) - 0.5;
       float rnd = h3(id);
       float rnd2 = h3(id + vec3(17.3, 9.1, 4.7));
-      vec3 jitter = vec3(rnd - 0.5, rnd2 - 0.5, fract(rnd * 13.7) - 0.5) * 0.42;
-      float d = length(f - jitter);
-      float maxLen = 0.42 + rnd * 0.58;
+      vec3 jitter = vec3(rnd - 0.5, rnd2 - 0.5, fract(rnd * 13.7) - 0.5) * 0.36;
+      vec3 rel = f - jitter;
+      float maxLen = 0.46 + rnd * 0.54;
       if (uShellT > maxLen) discard;
-      float taper = max(0.03, (1.0 - (uShellT / maxLen)) * (0.24 + uFurThick * 0.42));
+      float tNorm = uShellT / maxLen;
+      float d = length(rel);
+      float taper = max(0.03, (1.0 - tNorm) * (0.24 + uFurThick * 0.44));
+      if (uShapeKind >= 1.5 && uShapeKind < 2.5) {
+        // Drooping teardrop leaf blade: widens in middle, tapers sharply at stem & pointed tip!
+        float leafProfile = sin(clamp(tNorm, 0.05, 0.98) * 3.14159);
+        d = length(vec3(rel.x * 1.1, rel.y * 1.65, rel.z * 1.1));
+        taper = max(0.04, leafProfile * (0.34 + uFurThick * 0.36));
+      } else if (uShapeKind >= 2.5) {
+        // Swept flat feather vane with tapered tip
+        d = length(vec3(rel.x * 0.85, rel.y * 1.5, rel.z * 0.85));
+        taper = max(0.03, (1.0 - tNorm * 0.85) * (0.30 + uFurThick * 0.38));
+      }
       if (d > taper) discard;
       vec3 n = normalize(vNorm);
       float ndotl = max(0.0, dot(n, normalize(vec3(0.45, 0.72, 0.65))));
-      float rim = pow(max(0.0001, 1.0 - clamp(abs(n.z), 0.0, 1.0)), 2.0) * 0.42;
+      float rim = pow(max(0.0001, 1.0 - clamp(abs(n.z), 0.0, 1.0)), 2.0) * 0.44;
       float ao = 0.34 + 0.66 * uShellT;
       vec4 texC = texture2D(uTex, vec2(vUV.x, 1.0 - vUV.y));
       vec3 strandCol = mix(uColRoot, uColTip, clamp(uShellT * 1.15, 0.0, 1.0));
-      strandCol = mix(strandCol, texC.rgb, 0.38);
-      strandCol *= (0.88 + rnd2 * 0.24);
+      strandCol = mix(strandCol, texC.rgb, 0.36);
+      strandCol *= (0.86 + rnd2 * 0.28);
       vec3 lit = strandCol * (0.32 + ndotl * 0.64 + rim) * ao;
       gl_FragColor = vec4(lit, 1.0);
     }`;
@@ -4701,7 +4762,7 @@
       surfType: 'fur', baseColor: '#7c4a26', tipColor: '#e6b87a',
       gradMode: 'strand', toneVar: 0.35, dirMode: 'gravity', dirAngle: 0,
       size: 5.5, thickness: 0.52, relief: 0.85, sheen: 0.35, velvet: 0.75,
-      volumetricOn: false, furLen: 0.065, furDroop: 0.045,
+      volumetricOn: false, furLen: 0.075, furDroop: 0.055, furCurl: 0.35,
       scope: 'all', hasBump: false, normalCanvas: null
     }
   };
@@ -8819,10 +8880,18 @@
         gl.uniform1f(gl.getUniformLocation(progFurShell, 'uExplode'), explodeFactor);
         const mb = state.mesh ? getMeshBounds(state.mesh) : { radius: 1.0 };
         const radScale = Math.max(0.3, mb.radius);
-        gl.uniform1f(gl.getUniformLocation(progFurShell, 'uFurLen'), (f6s.furLen ?? 0.065) * radScale);
-        gl.uniform1f(gl.getUniformLocation(progFurShell, 'uFurDroop'), (f6s.furDroop ?? 0.045) * radScale);
-        const dirVec = f6s.dirMode === 'upward' ? [0, 1, 0] : (f6s.dirMode === 'horizontal' ? [1, 0, -0.4] : [0, -1, -0.35]);
+        gl.uniform1f(gl.getUniformLocation(progFurShell, 'uFurLen'), (f6s.furLen ?? 0.075) * radScale);
+        gl.uniform1f(gl.getUniformLocation(progFurShell, 'uFurDroop'), (f6s.furDroop ?? 0.055) * radScale);
+        gl.uniform1f(gl.getUniformLocation(progFurShell, 'uFurCurl'), f6s.furCurl ?? 0.35);
+        const angR = ((f6s.dirAngle || 0) * Math.PI) / 180;
+        let dirVec = [Math.sin(angR) * 0.75, -Math.cos(angR), -0.35];
+        if (f6s.dirMode === 'upward') dirVec = [Math.sin(angR) * 0.5, 1.0, 0.0];
+        else if (f6s.dirMode === 'horizontal') dirVec = [Math.cos(angR), -0.15, Math.sin(angR)];
+        else if (f6s.dirMode === 'wind') dirVec = [Math.cos(angR) * 0.9, -0.25, -0.85];
+        dirVec = norm3(dirVec);
         gl.uniform3f(gl.getUniformLocation(progFurShell, 'uFurDir'), dirVec[0], dirVec[1], dirVec[2]);
+        const shapeKind = f6s.surfType === 'hair' ? 1.0 : (f6s.surfType === 'leaves' ? 2.0 : (f6s.surfType === 'feathers' ? 3.0 : 0.0));
+        gl.uniform1f(gl.getUniformLocation(progFurShell, 'uShapeKind'), shapeKind);
         gl.uniform1f(gl.getUniformLocation(progFurShell, 'uFurScale'), (f6s.size ?? 5.5) * 8.0 / radScale);
         gl.uniform1f(gl.getUniformLocation(progFurShell, 'uFurThick'), f6s.thickness ?? 0.52);
         const cR = hexToRgbTuple(f6s.baseColor || '#7c4a26'), cT = hexToRgbTuple(f6s.tipColor || '#e6b87a');
@@ -9000,11 +9069,150 @@
     }
   }
 
-  // ----- FLOW 1: Camera-Projected 2D Canvas ("Freeze & Paint") -----
+  // ----- FLOW 1: Camera-Projected 2D Canvas ("Freeze & Paint" + Animated 3D-to-Flat Unfold!) -----
   const f1Overlay = document.getElementById('f1Overlay');
   const f1SnapCanvas = document.getElementById('f1SnapCanvas');
+  const f1FlatCanvas = document.getElementById('f1FlatCanvas');
   const f1PaintCanvas = document.getElementById('f1PaintCanvas');
-  let f1EraseMode = false;
+  let f1EraseMode = false, f1UnfoldT = 0, f1UnfoldAnim = null, f1Patch = null;
+
+  function f1BuildFacingUnfoldPatch(m, frozenCam) {
+    const { mvp, eye, w, h, explodeFactor, flattenFactor } = frozenCam;
+    const partOffsets = getPartOffsetsById(), islOffsets = getActiveIslandOffsets(m);
+    const proj = (wp) => {
+      const cx = mvp[0]*wp[0] + mvp[4]*wp[1] + mvp[8]*wp[2] + mvp[12];
+      const cy = mvp[1]*wp[0] + mvp[5]*wp[1] + mvp[9]*wp[2] + mvp[13];
+      const cz = mvp[2]*wp[0] + mvp[6]*wp[1] + mvp[10]*wp[2] + mvp[14];
+      const cw = mvp[3]*wp[0] + mvp[7]*wp[1] + mvp[11]*wp[2] + mvp[15];
+      if (cw <= 0.05) return null;
+      return [(cx / cw * 0.5 + 0.5) * w, (1 - (cy / cw * 0.5 + 0.5)) * h, cz / cw];
+    };
+    // Collect front-facing exterior triangles (the silhouette of your current 3D view acts as the seam!)
+    const tris = [], usedVerts = new Map(), edges = new Map();
+    let pxPerWorldSum = 0, pxPerWorldCnt = 0;
+    for (let ti = 0; ti < m.triangles.length; ti++) {
+      if (m.capFlags && m.capFlags[ti]) continue;
+      const [v0, v1, v2] = getMorphedTriVerts(m, ti, flattenFactor, explodeFactor, partOffsets, islOffsets);
+      const s0 = proj(v0), s1 = proj(v1), s2 = proj(v2);
+      if (!s0 || !s1 || !s2) continue;
+      const cr = cross3(sub3(v1, v0), sub3(v2, v0)), nl = len3(cr);
+      if (nl < 1e-8) continue;
+      const n = scale3(cr, 1 / nl);
+      const ctr = scale3(add3(add3(v0, v1), v2), 1 / 3);
+      const facing = dot3(n, norm3(sub3(eye, ctr)));
+      if (facing <= 0.06) continue;
+      const tri = m.triangles[ti];
+      const vPos = [v0, v1, v2], sPos = [s0, s1, s2];
+      const localIdx = [0, 0, 0];
+      for (let c = 0; c < 3; c++) {
+        const gv = tri[c];
+        if (!usedVerts.has(gv)) {
+          usedVerts.set(gv, { idx: usedVerts.size, gv, w3: vPos[c], s2: [sPos[c][0], sPos[c][1]], f2: [sPos[c][0], sPos[c][1]], z: sPos[c][2], facing });
+        }
+        localIdx[c] = usedVerts.get(gv).idx;
+      }
+      tris.push({ ti, lv: localIdx, facing, shade: 0.45 + 0.55 * facing });
+      for (const [a, b] of [[0, 1], [1, 2], [2, 0]]) {
+        const la = localIdx[a], lb = localIdx[b];
+        const ek = la < lb ? `${la}:${lb}` : `${lb}:${la}`;
+        const d3 = len3(sub3(vPos[b], vPos[a]));
+        const d2 = Math.hypot(sPos[b][0] - sPos[a][0], sPos[b][1] - sPos[a][1]);
+        if (d3 > 1e-5 && facing > 0.7) { pxPerWorldSum += d2 / d3; pxPerWorldCnt++; }
+        if (!edges.has(ek)) edges.set(ek, { a: Math.min(la, lb), b: Math.max(la, lb), len3: d3, cnt: 0 });
+        edges.get(ek).cnt++;
+      }
+    }
+    const verts = [...usedVerts.values()];
+    if (!verts.length || !tris.length) return null;
+    const pxPerWorld = pxPerWorldCnt > 0 ? (pxPerWorldSum / pxPerWorldCnt) : (Math.min(w, h) * 0.28);
+    // Compute view centroid in screen space
+    let cx0 = 0, cy0 = 0;
+    for (const v of verts) { cx0 += v.s2[0]; cy0 += v.s2[1]; }
+    cx0 /= verts.length; cy0 /= verts.length;
+    // Relax foreshortened curved 3D edges outward into an undistorted flat 2D skin right over the 3D view!
+    const edgeList = [...edges.values()];
+    for (let iter = 0; iter < 14; iter++) {
+      const dx = new Float32Array(verts.length), dy = new Float32Array(verts.length), wt = new Float32Array(verts.length);
+      for (const e of edgeList) {
+        const va = verts[e.a], vb = verts[e.b];
+        const vx = vb.f2[0] - va.f2[0], vy = vb.f2[1] - va.f2[1];
+        const curL = Math.hypot(vx, vy) || 1e-4;
+        const targetL = Math.min(curL * 1.45, Math.max(curL, e.len3 * pxPerWorld));
+        const diff = (targetL - curL) * 0.28 / curL;
+        dx[e.a] -= vx * diff; dy[e.a] -= vy * diff; wt[e.a]++;
+        dx[e.b] += vx * diff; dy[e.b] += vy * diff; wt[e.b]++;
+      }
+      for (let i = 0; i < verts.length; i++) {
+        if (wt[i] > 0) { verts[i].f2[0] += dx[i] / wt[i]; verts[i].f2[1] += dy[i] / wt[i]; }
+      }
+    }
+    // Re-center flattened 2D patch right on top of the 3D model and clamp comfortably inside viewport
+    let cx1 = 0, cy1 = 0;
+    for (const v of verts) { cx1 += v.f2[0]; cy1 += v.f2[1]; }
+    cx1 /= verts.length; cy1 /= verts.length;
+    for (const v of verts) { v.f2[0] += (cx0 - cx1); v.f2[1] += (cy0 - cy1); }
+    const bndEdges = edgeList.filter((e) => e.cnt === 1);
+    return { verts, tris, bndEdges };
+  }
+
+  function f1DrawUnfoldFrame() {
+    if (!f1FlatCanvas) return;
+    const ctx = f1FlatCanvas.getContext('2d');
+    const w = f1FlatCanvas.width, h = f1FlatCanvas.height;
+    ctx.clearRect(0, 0, w, h);
+    if (!f1Patch || f1UnfoldT <= 0.005) return;
+    const t = f1UnfoldT * f1UnfoldT * (3 - 2 * f1UnfoldT);
+    const { verts, tris, bndEdges } = f1Patch;
+    const pt = (vi) => {
+      const v = verts[vi];
+      return [v.s2[0] + (v.f2[0] - v.s2[0]) * t, v.s2[1] + (v.f2[1] - v.s2[1]) * t];
+    };
+    ctx.save();
+    // Draw softly translucent flattened 2D skin right over the 3D background!
+    for (const tr of tris) {
+      const p0 = pt(tr.lv[0]), p1 = pt(tr.lv[1]), p2 = pt(tr.lv[2]);
+      const lum = Math.round(185 + tr.shade * 55);
+      ctx.fillStyle = `rgba(${lum},${lum + 4},${Math.min(255, lum + 10)},${0.58 * t})`;
+      ctx.strokeStyle = `rgba(45,212,191,${0.14 * t})`;
+      ctx.lineWidth = 0.7;
+      ctx.beginPath(); ctx.moveTo(p0[0], p0[1]); ctx.lineTo(p1[0], p1[1]); ctx.lineTo(p2[0], p2[1]); ctx.closePath();
+      ctx.fill(); ctx.stroke();
+    }
+    // Draw glowing teal silhouette seam outline around the unfolded facing view
+    ctx.strokeStyle = `rgba(45,212,191,${0.88 * Math.min(1, t * 1.6)})`;
+    ctx.lineWidth = 2.2;
+    ctx.beginPath();
+    for (const e of bndEdges) {
+      const pa = pt(e.a), pb = pt(e.b);
+      ctx.moveTo(pa[0], pa[1]); ctx.lineTo(pb[0], pb[1]);
+    }
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  function f1ToggleUnfoldAnim() {
+    if (!f1Patch) return;
+    if (f1UnfoldAnim) cancelAnimationFrame(f1UnfoldAnim);
+    const target = f1UnfoldT >= 0.5 ? 0 : 1;
+    const btn = document.getElementById('f1BtnUnfold');
+    const sl = document.getElementById('f1UnfoldSl');
+    const step = () => {
+      const diff = target - f1UnfoldT;
+      if (Math.abs(diff) < 0.015) {
+        f1UnfoldT = target;
+        if (sl) sl.value = Math.round(f1UnfoldT * 100);
+        if (btn) btn.textContent = f1UnfoldT > 0.5 ? '🎬 Fold Back 3D' : '🎬 Unfold Flat';
+        f1DrawUnfoldFrame();
+        f1UnfoldAnim = null;
+        return;
+      }
+      f1UnfoldT += diff * 0.16;
+      if (sl) sl.value = Math.round(f1UnfoldT * 100);
+      f1DrawUnfoldFrame();
+      f1UnfoldAnim = requestAnimationFrame(step);
+    };
+    f1UnfoldAnim = requestAnimationFrame(step);
+  }
 
   function f1FreezeView() {
     if (!state.mesh) return;
@@ -9013,11 +9221,12 @@
     const rect = canvas.getBoundingClientRect();
     const w = Math.max(16, Math.floor(rect.width)), h = Math.max(16, Math.floor(rect.height));
     f1SnapCanvas.width = w; f1SnapCanvas.height = h;
+    if (f1FlatCanvas) { f1FlatCanvas.width = w; f1FlatCanvas.height = h; }
     f1PaintCanvas.width = w; f1PaintCanvas.height = h;
     const sctx = f1SnapCanvas.getContext('2d');
     sctx.clearRect(0, 0, w, h);
     sctx.drawImage(canvas, 0, 0, w, h);
-    f1SnapCanvas.style.opacity = String((+document.getElementById('f1Onion').value || 80) / 100);
+    f1SnapCanvas.style.opacity = String((+document.getElementById('f1Onion').value || 65) / 100);
     const pctx = f1PaintCanvas.getContext('2d');
     pctx.clearRect(0, 0, w, h);
     const { mvp } = getMats();
@@ -9025,14 +9234,21 @@
     const { explodeFactor, flattenFactor } = getEffectiveMorphStages();
     state.f1.frozen = true;
     state.f1.frozenCam = { mvp: new Float32Array(mvp), eye: [...eye], w, h, explodeFactor, flattenFactor };
+    f1UnfoldT = 0;
+    const sl = document.getElementById('f1UnfoldSl'); if (sl) sl.value = 0;
+    const btnU = document.getElementById('f1BtnUnfold'); if (btnU) btnU.textContent = '🎬 Unfold Flat';
+    f1Patch = f1BuildFacingUnfoldPatch(state.mesh, state.f1.frozenCam);
+    f1DrawUnfoldFrame();
     f1Overlay.style.display = 'block';
-    showToast('Camera frozen! Paint crisp undistorted 2D art, then click Project onto 3D.');
+    showToast('View frozen! Paint directly, or tap 🎬 Unfold Flat to flatten this 3D view right over the 3D background!');
     if (state.activeFlow === 'f1' && state.flowStage.f1 < 3) { state.flowStage.f1 = 3; renderGuidedFlowUI(); }
   }
 
   function f1Unfreeze() {
+    if (f1UnfoldAnim) { cancelAnimationFrame(f1UnfoldAnim); f1UnfoldAnim = null; }
     state.f1.frozen = false;
     state.f1.frozenCam = null;
+    f1Patch = null; f1UnfoldT = 0;
     f1Overlay.style.display = 'none';
   }
 
@@ -9108,8 +9324,11 @@
       if (facing > 0.12) triCache.push({ ti, v0, v1, v2, facing });
     }
 
-    // 2. Project painted pixels cleanly onto every visible UV texel
+    // 2. Project painted pixels cleanly onto every visible UV texel (uses unfolded flat coords if Unfold Flat is active!)
     let paintedTexels = 0;
+    const useUnfolded = Boolean(f1Patch && f1UnfoldT > 0.05);
+    const tEase = f1UnfoldT * f1UnfoldT * (3 - 2 * f1UnfoldT);
+    const patchTriMap = useUnfolded ? new Map(f1Patch.tris.map((tr) => [tr.ti, tr])) : null;
     for (const rec of triCache) {
       const { ti, v0, v1, v2, facing } = rec;
       const b = ti * 6;
@@ -9120,25 +9339,39 @@
       if (Math.abs(areaUV) < 0.05) continue;
       const minX = Math.max(0, Math.floor(Math.min(ux0, ux1, ux2))), maxX = Math.min(sz - 1, Math.ceil(Math.max(ux0, ux1, ux2)));
       const minY = Math.max(0, Math.floor(Math.min(uy0, uy1, uy2))), maxY = Math.min(sz - 1, Math.ceil(Math.max(uy0, uy1, uy2)));
-      const edgeFade = Math.max(0, Math.min(1, (facing - 0.12) / 0.35));
+      const edgeFade = useUnfolded ? 1.0 : Math.max(0, Math.min(1, (facing - 0.12) / 0.35));
+      let uP0 = null, uP1 = null, uP2 = null;
+      if (useUnfolded) {
+        const ptr = patchTriMap.get(ti);
+        if (!ptr) continue;
+        const lp = (vi) => { const v = f1Patch.verts[vi]; return [v.s2[0] + (v.f2[0] - v.s2[0]) * tEase, v.s2[1] + (v.f2[1] - v.s2[1]) * tEase]; };
+        uP0 = lp(ptr.lv[0]); uP1 = lp(ptr.lv[1]); uP2 = lp(ptr.lv[2]);
+      }
       for (let py = minY; py <= maxY; py++) {
         for (let px = minX; px <= maxX; px++) {
           const w0 = ((ux1 - px) * (uy2 - py) - (ux2 - px) * (uy1 - py)) / areaUV;
           const w1 = ((ux2 - px) * (uy0 - py) - (ux0 - px) * (uy2 - py)) / areaUV;
           const w2 = 1 - w0 - w1;
           if (w0 < -0.02 || w1 < -0.02 || w2 < -0.02) continue;
-          const wp = [
-            v0[0]*w0 + v1[0]*w1 + v2[0]*w2,
-            v0[1]*w0 + v1[1]*w1 + v2[1]*w2,
-            v0[2]*w0 + v1[2]*w1 + v2[2]*w2
-          ];
-          const sp = projScreen(wp);
-          if (!sp) continue;
-          const sx = Math.round(sp[0]), sy = Math.round(sp[1]);
-          if (sx < 0 || sx >= w || sy < 0 || sy >= h) continue;
-          const zx = Math.min(zw - 1, Math.max(0, Math.floor((sx / w) * zw)));
-          const zy = Math.min(zh - 1, Math.max(0, Math.floor((sy / h) * zh)));
-          if (sp[2] > zBuf[zy * zw + zx] + 0.02) continue; // Occluded behind front surface
+          let sx, sy;
+          if (useUnfolded) {
+            sx = Math.round(uP0[0]*w0 + uP1[0]*w1 + uP2[0]*w2);
+            sy = Math.round(uP0[1]*w0 + uP1[1]*w1 + uP2[1]*w2);
+            if (sx < 0 || sx >= w || sy < 0 || sy >= h) continue;
+          } else {
+            const wp = [
+              v0[0]*w0 + v1[0]*w1 + v2[0]*w2,
+              v0[1]*w0 + v1[1]*w1 + v2[1]*w2,
+              v0[2]*w0 + v1[2]*w1 + v2[2]*w2
+            ];
+            const sp = projScreen(wp);
+            if (!sp) continue;
+            sx = Math.round(sp[0]); sy = Math.round(sp[1]);
+            if (sx < 0 || sx >= w || sy < 0 || sy >= h) continue;
+            const zx = Math.min(zw - 1, Math.max(0, Math.floor((sx / w) * zw)));
+            const zy = Math.min(zh - 1, Math.max(0, Math.floor((sy / h) * zh)));
+            if (sp[2] > zBuf[zy * zw + zx] + 0.02) continue;
+          }
           const pi = (sy * w + sx) * 4;
           const pa = (paintImg[pi + 3] / 255) * edgeFade;
           if (pa <= 0.01) continue;
@@ -9206,6 +9439,14 @@
     f1PaintCanvas.addEventListener('pointerup', endF1);
     f1PaintCanvas.addEventListener('pointercancel', endF1);
     document.getElementById('f1Onion').oninput = (e) => { f1SnapCanvas.style.opacity = String((+e.target.value) / 100); };
+    document.getElementById('f1BtnUnfold').onclick = f1ToggleUnfoldAnim;
+    document.getElementById('f1UnfoldSl').oninput = (e) => {
+      if (f1UnfoldAnim) { cancelAnimationFrame(f1UnfoldAnim); f1UnfoldAnim = null; }
+      f1UnfoldT = (+e.target.value) / 100;
+      const btn = document.getElementById('f1BtnUnfold');
+      if (btn) btn.textContent = f1UnfoldT > 0.5 ? '🎬 Fold Back 3D' : '🎬 Unfold Flat';
+      f1DrawUnfoldFrame();
+    };
     document.getElementById('f1BtnErase').onclick = (e) => { f1EraseMode = !f1EraseMode; e.currentTarget.classList.toggle('active', f1EraseMode); };
     document.getElementById('f1BtnClear').onclick = () => { f1PaintCanvas.getContext('2d').clearRect(0, 0, f1PaintCanvas.width, f1PaintCanvas.height); };
     document.getElementById('f1BtnProject').onclick = f1ProjectAndBake;
@@ -10079,45 +10320,73 @@
       stages: [
         {
           label: '1. Surface',
-          inst: '<b>Stage 1 — Pick a Realistic Surface or Preset:</b><ol><li>Choose your natural surface type below (or tap a 1-click realistic preset!).</li><li>Choose whether to apply it to the <b>Whole Model</b>, <b>Focused Split Part</b>, or <b>Selected Island</b> so you can mix textures (e.g. scales + fur + bark!).</li></ol>',
+          inst: '<b>Stage 1 — Pick Texture Shape &amp; Tune Live 3D Flow:</b><ol><li>Pick a directional shape (<b>Tufted Fur</b>, <b>Flowing Hair</b>, <b>Drooping Leaves</b>, <b>Swept Feathers</b>, <b>Scales</b>, <b>Bark</b>) or 1-tap preset.</li><li>Drag <b>Density</b>, <b>Length</b>, <b>Thickness</b>, <b>Droop</b>, <b>Curl</b> &amp; <b>Direction</b> — live 3D volumetric shells respond at 60fps!</li></ol>',
           renderControls: (box) => {
             const surfs = [
-              ['fur', '🦁 Fur'], ['hair', '💇 Hair'],
-              ['scales', '🐉 Scales'], ['feathers', '🪶 Feathers'],
-              ['leaves', '🍃 Leaves'], ['bark', '🪵 Tree Bark'],
+              ['fur', '🦁 Tufted Fur'], ['hair', '🌊 Flowing Hair'],
+              ['leaves', '🍂 Drooping Leaves'], ['feathers', '🦅 Swept Feathers'],
+              ['scales', '🐉 Dragon Scales'], ['bark', '🪵 Tree Bark'],
               ['leather', '👜 Leather'], ['stone', '🪨 Stone']
             ];
             const presets = [
-              { lbl: '🦁 Lion', t: 'fur', a: '#7c4a26', b: '#f1c27d', g: 'strand', tv: 0.38, dm: 'gravity', sz: 6.5, th: 0.50, rl: 0.90, sh: 0.25, vl: 0.85 },
-              { lbl: '🐉 Dragon', t: 'scales', a: '#064e3b', b: '#34d399', g: 'vertical', tv: 0.28, dm: 'gravity', sz: 5.5, th: 0.62, rl: 1.00, sh: 0.78, vl: 0.12 },
-              { lbl: '🦅 Eagle', t: 'feathers', a: '#3b2416', b: '#d4a373', g: 'strand', tv: 0.32, dm: 'gravity', sz: 4.5, th: 0.55, rl: 0.92, sh: 0.45, vl: 0.55 },
-              { lbl: '🌿 Canopy', t: 'leaves', a: '#14532d', b: '#84cc16', g: 'strand', tv: 0.45, dm: 'gravity', sz: 4.0, th: 0.58, rl: 0.88, sh: 0.32, vl: 0.18 },
-              { lbl: '🪵 Oak Bark', t: 'bark', a: '#2e1f14', b: '#785a40', g: 'crevice', tv: 0.35, dm: 'gravity', sz: 5.0, th: 0.68, rl: 1.00, sh: 0.12, vl: 0.05 },
-              { lbl: '💇 Auburn', t: 'hair', a: '#4a1c10', b: '#d97742', g: 'strand', tv: 0.26, dm: 'gravity', sz: 7.5, th: 0.38, rl: 0.85, sh: 0.75, vl: 0.45 }
+              { lbl: '🦁 Shaggy Fur', t: 'fur', a: '#6e3f1d', b: '#f2c785', g: 'strand', tv: 0.40, dm: 'gravity', sz: 6.0, th: 0.54, rl: 0.95, sh: 0.25, vl: 0.85, fl: 0.09, fd: 0.07, fc: 0.25 },
+              { lbl: '🌊 Flowing Hair', t: 'hair', a: '#3d160c', b: '#e07b42', g: 'strand', tv: 0.28, dm: 'wind', sz: 7.5, th: 0.42, rl: 0.88, sh: 0.78, vl: 0.45, fl: 0.12, fd: 0.10, fc: 0.75 },
+              { lbl: '🍂 Droop Leaves', t: 'leaves', a: '#14532d', b: '#a3e635', g: 'strand', tv: 0.48, dm: 'gravity', sz: 3.8, th: 0.65, rl: 0.90, sh: 0.35, vl: 0.15, fl: 0.095, fd: 0.09, fc: 0.20 },
+              { lbl: '🦅 Swept Plume', t: 'feathers', a: '#3b2416', b: '#e2b887', g: 'strand', tv: 0.34, dm: 'wind', sz: 4.5, th: 0.58, rl: 0.94, sh: 0.48, vl: 0.55, fl: 0.085, fd: 0.08, fc: 0.30 },
+              { lbl: '🐉 Dragon Scale', t: 'scales', a: '#064e3b', b: '#34d399', g: 'vertical', tv: 0.28, dm: 'gravity', sz: 5.5, th: 0.62, rl: 1.15, sh: 0.80, vl: 0.12, fl: 0.04, fd: 0.02, fc: 0.0 },
+              { lbl: '🪵 Oak Bark', t: 'bark', a: '#2e1f14', b: '#785a40', g: 'crevice', tv: 0.35, dm: 'gravity', sz: 5.0, th: 0.68, rl: 1.20, sh: 0.12, vl: 0.05, fl: 0.04, fd: 0.02, fc: 0.0 }
             ];
             box.innerHTML = `
               <div class="mat-grid">${surfs.map(([id, lbl]) => `<button class="mat-btn ${state.f6.surfType===id?'active':''}" data-f6s="${id}">${lbl}</button>`).join('')}</div>
-              <div style="font-size:10px;color:var(--muted);margin-top:2px;">1-Tap Realistic Presets (auto-tunes colors, relief &amp; sheen):</div>
-              <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:3px;">${presets.map((pr, idx) => `<button style="padding:4px 3px;font-size:10px;" data-f6p="${idx}">${pr.lbl}</button>`).join('')}</div>
-              <select id="gf6Scope" style="padding:4px 6px;font-size:11px;">
-                <option value="all" ${state.f6.scope==='all'?'selected':''}>Apply To: Whole Model</option>
-                <option value="part" ${state.f6.scope==='part'?'selected':''}>Apply To: Focused Split Model Only</option>
-                <option value="island" ${state.f6.scope==='island'?'selected':''}>Apply To: Selected UV Island (#${(state.selectedIslandId||0)+1})</option>
-              </select>
-              <button id="gf6QuickBake" class="primary">✨ Generate Realistic Texture Now</button>`;
+              <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:3px;">${presets.map((pr, idx) => `<button style="padding:4px 2px;font-size:9.8px;" data-f6p="${idx}">${pr.lbl}</button>`).join('')}</div>
+              <label class="toggle" style="font-size:11px;"><span>🦁 Live 3D Volumetric Shells</span><input type="checkbox" id="gf6S1Vol" ${state.f6.volumetricOn ? 'checked' : ''} /></label>
+              <div style="display:grid;grid-template-columns:1fr 1fr;gap:5px;">
+                <div class="slider-row"><div class="slider-head"><span>Density</span><span id="gf6S1DenL">${state.f6.size.toFixed(1)}</span></div><input id="gf6S1Den" type="range" min="1.5" max="14" step="0.5" value="${state.f6.size}" /></div>
+                <div class="slider-row"><div class="slider-head"><span>Length</span><span id="gf6S1LenL">${Math.round((state.f6.furLen||0.075)*1000)}</span></div><input id="gf6S1Len" type="range" min="15" max="160" step="5" value="${Math.round((state.f6.furLen||0.075)*1000)}" /></div>
+                <div class="slider-row"><div class="slider-head"><span>Thickness</span><span id="gf6S1ThL">${Math.round(state.f6.thickness*100)}%</span></div><input id="gf6S1Th" type="range" min="15" max="95" step="5" value="${Math.round(state.f6.thickness*100)}" /></div>
+                <div class="slider-row"><div class="slider-head"><span>Droop</span><span id="gf6S1DrpL">${Math.round((state.f6.furDroop||0.055)*1000)}</span></div><input id="gf6S1Drp" type="range" min="0" max="140" step="5" value="${Math.round((state.f6.furDroop||0.055)*1000)}" /></div>
+                <div class="slider-row"><div class="slider-head"><span>Wave/Curl</span><span id="gf6S1CrlL">${Math.round((state.f6.furCurl||0.35)*100)}%</span></div><input id="gf6S1Crl" type="range" min="0" max="100" step="5" value="${Math.round((state.f6.furCurl||0.35)*100)}" /></div>
+                <div class="slider-row"><div class="slider-head"><span>Angle</span><span id="gf6S1AngL">${state.f6.dirAngle}&deg;</span></div><input id="gf6S1Ang" type="range" min="-180" max="180" step="10" value="${state.f6.dirAngle}" /></div>
+              </div>
+              <div style="display:grid;grid-template-columns:1fr 1fr;gap:4px;">
+                <select id="gf6S1Dir" style="padding:3px 5px;font-size:10.5px;">
+                  <option value="gravity" ${state.f6.dirMode==='gravity'?'selected':''}>Dir: Droop Down</option>
+                  <option value="wind" ${state.f6.dirMode==='wind'?'selected':''}>Dir: Wind Swept</option>
+                  <option value="upward" ${state.f6.dirMode==='upward'?'selected':''}>Dir: Spiky Up</option>
+                  <option value="horizontal" ${state.f6.dirMode==='horizontal'?'selected':''}>Dir: Side Wrap</option>
+                  <option value="swirl" ${state.f6.dirMode==='swirl'?'selected':''}>Dir: Swirl</option>
+                </select>
+                <select id="gf6Scope" style="padding:3px 5px;font-size:10.5px;">
+                  <option value="all" ${state.f6.scope==='all'?'selected':''}>Scope: Whole</option>
+                  <option value="part" ${state.f6.scope==='part'?'selected':''}>Scope: Split Part</option>
+                  <option value="island" ${state.f6.scope==='island'?'selected':''}>Scope: Island #${(state.selectedIslandId||0)+1}</option>
+                </select>
+              </div>
+              <button id="gf6QuickBake" class="primary">✨ Bake Surface &amp; 3D Relief</button>`;
             box.querySelectorAll('[data-f6s]').forEach((b) => b.onclick = () => {
               state.f6.surfType = b.dataset.f6s;
+              state.f6.volumetricOn = ['fur', 'hair', 'feathers', 'leaves'].includes(state.f6.surfType);
               box.querySelectorAll('[data-f6s]').forEach((x) => x.classList.toggle('active', x === b));
+              const vc = box.querySelector('#gf6S1Vol'); if (vc) vc.checked = state.f6.volumetricOn;
             });
             box.querySelectorAll('[data-f6p]').forEach((b) => b.onclick = () => {
               const pr = presets[+b.dataset.f6p];
               Object.assign(state.f6, {
                 surfType: pr.t, baseColor: pr.a, tipColor: pr.b, gradMode: pr.g, toneVar: pr.tv,
-                dirMode: pr.dm, size: pr.sz, thickness: pr.th, relief: pr.rl, sheen: pr.sh, velvet: pr.vl
+                dirMode: pr.dm, size: pr.sz, thickness: pr.th, relief: pr.rl, sheen: pr.sh, velvet: pr.vl,
+                furLen: pr.fl, furDroop: pr.fd, furCurl: pr.fc
               });
               renderGuidedFlowUI();
               bakeRealisticSurfaceStudio();
             });
+            box.querySelector('#gf6S1Vol').onchange = (e) => { state.f6.volumetricOn = e.target.checked; };
+            box.querySelector('#gf6S1Den').oninput = (e) => { state.f6.size = +e.target.value; box.querySelector('#gf6S1DenL').textContent = state.f6.size.toFixed(1); };
+            box.querySelector('#gf6S1Len').oninput = (e) => { state.f6.furLen = (+e.target.value)/1000; box.querySelector('#gf6S1LenL').textContent = e.target.value; };
+            box.querySelector('#gf6S1Th').oninput = (e) => { state.f6.thickness = (+e.target.value)/100; box.querySelector('#gf6S1ThL').textContent = `${e.target.value}%`; };
+            box.querySelector('#gf6S1Drp').oninput = (e) => { state.f6.furDroop = (+e.target.value)/1000; box.querySelector('#gf6S1DrpL').textContent = e.target.value; };
+            box.querySelector('#gf6S1Crl').oninput = (e) => { state.f6.furCurl = (+e.target.value)/100; box.querySelector('#gf6S1CrlL').textContent = `${e.target.value}%`; };
+            box.querySelector('#gf6S1Ang').oninput = (e) => { state.f6.dirAngle = +e.target.value; box.querySelector('#gf6S1AngL').textContent = `${e.target.value}°`; };
+            box.querySelector('#gf6S1Dir').onchange = (e) => { state.f6.dirMode = e.target.value; };
             box.querySelector('#gf6Scope').onchange = (e) => { state.f6.scope = e.target.value; };
             box.querySelector('#gf6QuickBake').onclick = () => bakeRealisticSurfaceStudio();
           }
