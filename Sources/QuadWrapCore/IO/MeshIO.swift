@@ -238,7 +238,7 @@ public enum GLBCodec {
         }
 
         var triangles: [SIMD3<UInt32>] = []
-        if let idxAccIdx = prim["indices"], let idxInfo = readAccessorBytes(idxAccIdx) {
+        if let idxAccIdx = prim["indices"] as? Int, let idxInfo = readAccessorBytes(idxAccIdx) {
             var indices: [UInt32] = []
             indices.reserveCapacity(idxInfo.count)
             for i in 0..<idxInfo.count {

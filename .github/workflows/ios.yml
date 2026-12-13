@@ -1,23 +1,29 @@
-name: Build iOS & Push to TestFlight
+name: Build iOS & TestFlight
 
 on:
+  push:
+    branches: [main]
+    tags: ["v*.*.*"]
+  pull_request:
+    branches: [main]
   workflow_dispatch:
     inputs:
+      deploy_to_testflight:
+        description: "Sign & upload to TestFlight"
+        type: boolean
+        default: true
       marketing_version:
-        description: "App version (CFBundleShortVersionString, e.g. 1.0.0)"
+        description: "App version (e.g. 1.0.0)"
         required: false
         default: "1.0.0"
-  push:
-    tags:
-      - "v*.*.*"
 
 concurrency:
-  group: testflight-deploy
+  group: ios-build-testflight
   cancel-in-progress: false
 
 jobs:
-  build-and-upload-testflight:
-    name: Archive & Upload Universal iOS App to TestFlight
+  build-and-deploy:
+    name: Build iOS (iPhone & iPad) + Optional TestFlight
     runs-on: macos-15
     timeout-minutes: 45
 
@@ -33,7 +39,24 @@ jobs:
       - name: Run QuadWrapCore Unit Tests
         run: swift test
 
-      - name: Validate Required TestFlight Secrets
+      - name: Install XcodeGen & Generate Xcode Project
+        run: |
+          brew install xcodegen
+          xcodegen generate
+
+      - name: Build Unsigned iOS Simulator Check (Push / PR)
+        if: github.event_name == 'push' && !startsWith(github.ref, 'refs/tags/v') || github.event_name == 'pull_request' || (github.event_name == 'workflow_dispatch' && !inputs.deploy_to_testflight)
+        run: |
+          xcodebuild \
+            -project QuadWrap.xcodeproj \
+            -scheme QuadWrap \
+            -configuration Debug \
+            -destination "generic/platform=iOS Simulator" \
+            CODE_SIGNING_ALLOWED=NO \
+            build
+
+      - name: Validate TestFlight Secrets
+        if: startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && inputs.deploy_to_testflight)
         env:
           APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
           BUILD_CERTIFICATE_BASE64: ${{ secrets.BUILD_CERTIFICATE_BASE64 }}
@@ -52,12 +75,8 @@ jobs:
           done
           exit $missing
 
-      - name: Install XcodeGen & Generate Xcode Project
-        run: |
-          brew install xcodegen
-          xcodegen generate
-
-      - name: Install Apple Distribution Certificate & Provisioning Profile
+      - name: Install Signing Certificate & Provisioning Profile
+        if: startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && inputs.deploy_to_testflight)
         env:
           BUILD_CERTIFICATE_BASE64: ${{ secrets.BUILD_CERTIFICATE_BASE64 }}
           P12_PASSWORD: ${{ secrets.P12_PASSWORD }}
@@ -80,24 +99,18 @@ jobs:
           security set-key-partition-list -S apple-tool:,apple: -k "$KEYCHAIN_PASS" "$KEYCHAIN_PATH"
           security list-keychain -d user -s "$KEYCHAIN_PATH"
 
-          # Extract UUID, Name, and Bundle ID directly from the provisioning profile
           security cms -D -i "$PP_PATH" > "$RUNNER_TEMP/profile.plist"
           PP_UUID=$(/usr/libexec/PlistBuddy -c "Print :UUID" "$RUNNER_TEMP/profile.plist")
           PP_NAME=$(/usr/libexec/PlistBuddy -c "Print :Name" "$RUNNER_TEMP/profile.plist")
           PP_APP_ID=$(/usr/libexec/PlistBuddy -c "Print :Entitlements:application-identifier" "$RUNNER_TEMP/profile.plist")
-          DERIVED_BUNDLE_ID="${PP_APP_ID#*.}"
-          FINAL_BUNDLE_ID="${APP_BUNDLE_ID:-$DERIVED_BUNDLE_ID}"
+          FINAL_BUNDLE_ID="${APP_BUNDLE_ID:-${PP_APP_ID#*.}}"
 
           mkdir -p "$HOME/Library/MobileDevice/Provisioning Profiles"
           cp "$PP_PATH" "$HOME/Library/MobileDevice/Provisioning Profiles/$PP_UUID.mobileprovision"
 
-          echo "PP_UUID=$PP_UUID" >> "$GITHUB_ENV"
           echo "PP_NAME=$PP_NAME" >> "$GITHUB_ENV"
           echo "FINAL_BUNDLE_ID=$FINAL_BUNDLE_ID" >> "$GITHUB_ENV"
-          echo "Installed profile '$PP_NAME' ($PP_UUID) for bundle ID '$FINAL_BUNDLE_ID'"
 
-      - name: Determine Version & Build Number
-        run: |
           if [[ "${GITHUB_REF}" == refs/tags/v* ]]; then
             VERSION="${GITHUB_REF#refs/tags/v}"
           else
@@ -105,9 +118,9 @@ jobs:
           fi
           echo "MARKETING_VERSION=$VERSION" >> "$GITHUB_ENV"
           echo "BUILD_NUMBER=${{ github.run_number }}" >> "$GITHUB_ENV"
-          echo "Building QuadWrap v$VERSION (Build ${{ github.run_number }})"
 
-      - name: Archive Universal iOS App (iPhone & iPad)
+      - name: Archive & Export Signed IPA (iPhone & iPad)
+        if: startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && inputs.deploy_to_testflight)
         env:
           APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
         run: |
@@ -126,29 +139,19 @@ jobs:
             CURRENT_PROJECT_VERSION="$BUILD_NUMBER" \
             archive
 
-      - name: Export Signed IPA for App Store Connect / TestFlight
-        env:
-          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
-        run: |
           cat > "$RUNNER_TEMP/ExportOptions.plist" <<EOF
           <?xml version="1.0" encoding="UTF-8"?>
           <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
           <plist version="1.0">
           <dict>
-            <key>method</key>
-            <string>app-store-connect</string>
-            <key>signingStyle</key>
-            <string>manual</string>
-            <key>teamID</key>
-            <string>${APPLE_TEAM_ID}</string>
-            <key>stripSwiftSymbols</key>
-            <true/>
-            <key>uploadSymbols</key>
-            <true/>
+            <key>method</key><string>app-store-connect</string>
+            <key>signingStyle</key><string>manual</string>
+            <key>teamID</key><string>${APPLE_TEAM_ID}</string>
+            <key>stripSwiftSymbols</key><true/>
+            <key>uploadSymbols</key><true/>
             <key>provisioningProfiles</key>
             <dict>
-              <key>${FINAL_BUNDLE_ID}</key>
-              <string>${PP_NAME}</string>
+              <key>${FINAL_BUNDLE_ID}</key><string>${PP_NAME}</string>
             </dict>
           </dict>
           </plist>
@@ -159,16 +162,16 @@ jobs:
             -exportPath "$RUNNER_TEMP/export" \
             -exportOptionsPlist "$RUNNER_TEMP/ExportOptions.plist"
 
-          ls -lh "$RUNNER_TEMP/export"
-
       - name: Save Signed IPA Artifact
+        if: startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && inputs.deploy_to_testflight)
         uses: actions/upload-artifact@v4
         with:
           name: QuadWrap-iOS-IPA-build-${{ github.run_number }}
           path: ${{ runner.temp }}/export/*.ipa
           retention-days: 14
 
-      - name: Upload IPA to TestFlight (App Store Connect API Key)
+      - name: Upload IPA to TestFlight
+        if: startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && inputs.deploy_to_testflight)
         env:
           ASC_KEY_ID: ${{ secrets.APP_STORE_CONNECT_API_KEY_ID }}
           ASC_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
@@ -178,17 +181,10 @@ jobs:
           KEY_FILE="$HOME/.appstoreconnect/private_keys/AuthKey_${ASC_KEY_ID}.p8"
           echo -n "$ASC_KEY_B64" | base64 --decode -o "$KEY_FILE"
           chmod 600 "$KEY_FILE"
-
           IPA_FILE=$(find "$RUNNER_TEMP/export" -name "*.ipa" | head -n 1)
-          echo "Uploading $IPA_FILE to TestFlight..."
-          xcrun altool --upload-app \
-            -f "$IPA_FILE" \
-            -t ios \
-            --apiKey "$ASC_KEY_ID" \
-            --apiIssuer "$ASC_ISSUER_ID" \
-            --verbose
+          xcrun altool --upload-app -f "$IPA_FILE" -t ios --apiKey "$ASC_KEY_ID" --apiIssuer "$ASC_ISSUER_ID" --verbose
 
-      - name: Cleanup Signing Keychain & API Key
+      - name: Cleanup Signing Credentials
         if: always()
         run: |
           security delete-keychain "$RUNNER_TEMP/app-signing.keychain-db" 2>/dev/null || true

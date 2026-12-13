@@ -1,8 +1,7 @@
 # QuadWrap — TestFlight Deployment Setup (iPhone & iPad)
 
-This repository includes two GitHub Actions workflows:
-- **`.github/workflows/ci.yml`** — Runs `swift test` and verifies an unsigned Universal iOS build on every push/PR to `main`.
-- **`.github/workflows/testflight.yml`** — Archives, signs, and uploads the Universal **iPhone + iPad** `.ipa` directly to **TestFlight** (triggered manually via **Actions → Deploy to TestFlight → Run workflow**, or by pushing a version tag like `v1.0.0`).
+This repository includes **one unified GitHub Action**:
+- **`.github/workflows/ios.yml` (`Build iOS & TestFlight`)** — Automatically runs `swift test` + unsigned Universal iOS Simulator build on pushes/PRs to `main`, and archives, signs, and uploads the Universal **iPhone + iPad** `.ipa` to **TestFlight** when you click **Actions → Build iOS & TestFlight → Run workflow** (or push a version tag like `v1.0.0`).
 
 ---
 
