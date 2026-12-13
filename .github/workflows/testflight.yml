@@ -1,4 +1,4 @@
-name: Deploy to TestFlight (iPhone & iPad)
+name: Build iOS & Push to TestFlight
 
 on:
   workflow_dispatch:
@@ -160,6 +160,13 @@ jobs:
             -exportOptionsPlist "$RUNNER_TEMP/ExportOptions.plist"
 
           ls -lh "$RUNNER_TEMP/export"
+
+      - name: Save Signed IPA Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: QuadWrap-iOS-IPA-build-${{ github.run_number }}
+          path: ${{ runner.temp }}/export/*.ipa
+          retention-days: 14
 
       - name: Upload IPA to TestFlight (App Store Connect API Key)
         env:
