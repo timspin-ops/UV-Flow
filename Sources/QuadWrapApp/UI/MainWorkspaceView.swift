@@ -5,13 +5,17 @@ import QuadWrapCore
 import UniformTypeIdentifiers
 
 public struct MainWorkspaceView: View {
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @StateObject private var vm = WorkspaceViewModel()
     @State private var activeTool: ViewportGestureTool = .orbit
     @State private var showModelImporter = false
     @State private var showTextureImporter = false
     @State private var showPNGExportSheet = false
-    @State private var showFinalExportAlert = false
+    @State private var showCompactTools = false
+    @State private var showCompactOverlays = false
     @State private var exportedShareURL: URL?
+
+    private var isCompact: Bool { horizontalSizeClass == .compact }
 
     public init() {}
 
@@ -21,17 +25,19 @@ public struct MainWorkspaceView: View {
                 .ignoresSafeArea()
                 .onChange(of: vm.overlays) { _ in vm.syncRenderer(resetCamera: false) }
 
-            VStack(spacing: 12) {
+            VStack(spacing: isCompact ? 8 : 12) {
                 topBar
-                HStack(alignment: .top) {
-                    leftDock
-                    Spacer()
-                    rightDock
+                if !isCompact {
+                    HStack(alignment: .top) {
+                        leftDock
+                        Spacer()
+                        rightDock
+                    }
                 }
                 Spacer()
                 bottomDock
             }
-            .padding(16)
+            .padding(isCompact ? 8 : 16)
 
             if vm.isBusy {
                 ProgressView(vm.statusMessage)
@@ -63,6 +69,25 @@ public struct MainWorkspaceView: View {
         .sheet(isPresented: $showPNGExportSheet) {
             PNGExportSheet(vm: vm)
         }
+        .sheet(isPresented: $showCompactTools) {
+            NavigationView {
+                ScrollView { leftDock.frame(maxWidth: .infinity).padding() }
+                    .navigationTitle("Seam & Surface Tools")
+                    .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Done") { showCompactTools = false } } }
+            }
+        }
+        .sheet(isPresented: $showCompactOverlays) {
+            NavigationView {
+                ScrollView { rightDock.frame(maxWidth: .infinity).padding() }
+                    .navigationTitle("Overlays & Quality")
+                    .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Done") { showCompactOverlays = false } } }
+            }
+        }
+        .sheet(isPresented: Binding(get: { exportedShareURL != nil }, set: { if !$0 { exportedShareURL = nil } })) {
+            if let url = exportedShareURL {
+                ActivityShareSheet(activityItems: [url])
+            }
+        }
         .alert("QuadWrap", isPresented: Binding(get: { vm.errorBanner != nil }, set: { if !$0 { vm.errorBanner = nil } })) {
             Button("OK", role: .cancel) {}
         } message: {
@@ -71,62 +96,72 @@ public struct MainWorkspaceView: View {
     }
 
     private var topBar: some View {
-        HStack(spacing: 12) {
-            Button { showModelImporter = true } label: {
-                Label("Import OBJ/GLB", systemImage: "square.and.arrow.down")
-            }
-            .buttonStyle(.borderedProminent)
-            .tint(.indigo)
-
-            Text(vm.mesh?.name ?? "QuadWrap")
-                .font(.headline)
-
-            Spacer()
-
-            Picker("Stage", selection: $vm.stage) {
-                ForEach(WorkflowStage.allCases, id: \.self) { s in
-                    Text(s.rawValue).tag(s)
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: isCompact ? 8 : 12) {
+                Button { showModelImporter = true } label: {
+                    Label(isCompact ? "Import" : "Import OBJ/GLB", systemImage: "square.and.arrow.down")
                 }
-            }
-            .pickerStyle(.segmented)
-            .frame(maxWidth: 420)
-
-            Spacer()
-
-            Button { vm.toggleUVLock() } label: {
-                Label(
-                    vm.mesh?.uvLockState.isLocked == true ? "UVs Locked" : "Lock UVs",
-                    systemImage: vm.mesh?.uvLockState.isLocked == true ? "lock.shield.fill" : "lock.open"
-                )
-            }
-            .buttonStyle(.bordered)
-            .tint(vm.mesh?.uvLockState.isLocked == true ? .green : .orange)
-
-            Button { Task { await vm.undoSeam() } } label: { Image(systemName: "arrow.uturn.backward") }
-                .buttonStyle(.bordered)
-            Button { Task { await vm.redoSeam() } } label: { Image(systemName: "arrow.uturn.forward") }
-                .buttonStyle(.bordered)
-
-            Button("Procreate PNG") { showPNGExportSheet = true }
                 .buttonStyle(.borderedProminent)
-                .tint(.teal)
+                .tint(.indigo)
 
-            Button("Import Paint") { showTextureImporter = true }
-                .buttonStyle(.bordered)
+                if isCompact {
+                    Button { showCompactTools = true } label: {
+                        Label("Tools", systemImage: "scissors")
+                    }
+                    .buttonStyle(.bordered)
 
-            Button("Export GLB") {
-                if let data = try? vm.exportFinalGLB() {
-                    let tmp = FileManager.default.temporaryDirectory.appendingPathComponent("\(vm.mesh?.name ?? "model")_quadwrap.glb")
-                    try? data.write(to: tmp)
-                    exportedShareURL = tmp
-                    vm.statusMessage = "Exported GLB (\(data.count / 1024) KB) with locked UVs"
+                    Button { showCompactOverlays = true } label: {
+                        Label("View", systemImage: "eye")
+                    }
+                    .buttonStyle(.bordered)
+                } else {
+                    Text(vm.mesh?.name ?? "QuadWrap")
+                        .font(.headline)
+
+                    Picker("Stage", selection: $vm.stage) {
+                        ForEach(WorkflowStage.allCases, id: \.self) { s in
+                            Text(s.rawValue).tag(s)
+                        }
+                    }
+                    .pickerStyle(.segmented)
+                    .frame(maxWidth: 380)
                 }
+
+                Button { vm.toggleUVLock() } label: {
+                    Label(
+                        vm.mesh?.uvLockState.isLocked == true ? "Locked" : "Lock",
+                        systemImage: vm.mesh?.uvLockState.isLocked == true ? "lock.shield.fill" : "lock.open"
+                    )
+                }
+                .buttonStyle(.bordered)
+                .tint(vm.mesh?.uvLockState.isLocked == true ? .green : .orange)
+
+                Button { Task { await vm.undoSeam() } } label: { Image(systemName: "arrow.uturn.backward") }
+                    .buttonStyle(.bordered)
+                Button { Task { await vm.redoSeam() } } label: { Image(systemName: "arrow.uturn.forward") }
+                    .buttonStyle(.bordered)
+
+                Button("PNG") { showPNGExportSheet = true }
+                    .buttonStyle(.borderedProminent)
+                    .tint(.teal)
+
+                Button("Paint") { showTextureImporter = true }
+                    .buttonStyle(.bordered)
+
+                Button("Export GLB") {
+                    if let data = try? vm.exportFinalGLB() {
+                        let tmp = FileManager.default.temporaryDirectory.appendingPathComponent("\(vm.mesh?.name ?? "model")_quadwrap.glb")
+                        try? data.write(to: tmp)
+                        exportedShareURL = tmp
+                        vm.statusMessage = "Exported GLB (\(data.count / 1024) KB) with locked UVs"
+                    }
+                }
+                .buttonStyle(.borderedProminent)
+                .tint(.blue)
             }
-            .buttonStyle(.borderedProminent)
-            .tint(.blue)
+            .padding(.horizontal, 12)
+            .padding(.vertical, 8)
         }
-        .padding(.horizontal, 14)
-        .padding(.vertical, 10)
         .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 14))
     }
 

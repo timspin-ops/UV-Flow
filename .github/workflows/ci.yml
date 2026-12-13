@@ -1,0 +1,37 @@
+name: iOS & Core CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  ios-build-and-test:
+    name: Build Universal iOS App & Run Swift Tests
+    runs-on: macos-15
+    timeout-minutes: 30
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Select Xcode
+        run: |
+          sudo xcode-select -s /Applications/Xcode.app/Contents/Developer
+          xcodebuild -version
+
+      - name: Run QuadWrapCore Unit Tests
+        run: swift test
+
+      - name: Generate Xcode Project & Build Unsigned iOS Simulator Target
+        run: |
+          brew install xcodegen
+          xcodegen generate
+          xcodebuild \
+            -project QuadWrap.xcodeproj \
+            -scheme QuadWrap \
+            -configuration Debug \
+            -destination "generic/platform=iOS Simulator" \
+            CODE_SIGNING_ALLOWED=NO \
+            build

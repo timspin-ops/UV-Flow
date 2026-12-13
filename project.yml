@@ -3,14 +3,18 @@ options:
   bundleIdPrefix: com.quadwrap
   deploymentTarget:
     iOS: "15.0"
-  xcodeVersion: "15.0"
+  xcodeVersion: "16.0"
 settings:
   base:
     SWIFT_VERSION: "5.9"
-    TARGETED_DEVICE_FAMILY: "2"
+    TARGETED_DEVICE_FAMILY: "1,2"
     IPHONEOS_DEPLOYMENT_TARGET: "15.0"
+    MARKETING_VERSION: "1.0.0"
+    CURRENT_PROJECT_VERSION: "1"
     SUPPORTS_MACCATALYST: NO
     METAL_ENABLE_DEBUG_INFO: NO
+    ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+    GENERATE_INFOPLIST_FILE: NO
 packages:
   QuadWrapCore:
     path: .
@@ -21,24 +25,50 @@ targets:
     deploymentTarget: "15.0"
     sources:
       - path: Sources/QuadWrapApp
+        excludes:
+          - Resources/Assets.xcassets
+      - path: Sources/QuadWrapApp/Resources/Assets.xcassets
+      - path: web
+        type: folder
+        buildPhase: resources
     dependencies:
       - package: QuadWrapCore
         product: QuadWrapCore
       - sdk: Metal.framework
       - sdk: MetalKit.framework
+      - sdk: WebKit.framework
       - sdk: UniformTypeIdentifiers.framework
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: com.quadwrap.ipad
+        PRODUCT_BUNDLE_IDENTIFIER: com.quadwrap.app
         INFOPLIST_KEY_CFBundleDisplayName: QuadWrap
         INFOPLIST_KEY_UILaunchScreen_Generation: YES
         INFOPLIST_KEY_UIRequiresFullScreen: NO
-        INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad: "UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight UIInterfaceOrientationPortrait"
         INFOPLIST_KEY_UIFileSharingEnabled: YES
         INFOPLIST_KEY_LSSupportsOpeningDocumentsInPlace: YES
     info:
       path: Sources/QuadWrapApp/Info.plist
       properties:
+        CFBundleDisplayName: QuadWrap
+        CFBundleShortVersionString: "$(MARKETING_VERSION)"
+        CFBundleVersion: "$(CURRENT_PROJECT_VERSION)"
+        UILaunchScreen: {}
+        UIRequiresFullScreen: false
+        UIFileSharingEnabled: true
+        LSSupportsOpeningDocumentsInPlace: true
+        ITSAppUsesNonExemptEncryption: false
+        NSCameraUsageDescription: "QuadWrap uses the camera for Guided 3D Photo Scan to reconstruct 3D models."
+        NSPhotoLibraryUsageDescription: "QuadWrap accesses your Photo Library to import reference photos and painted textures."
+        NSPhotoLibraryAddUsageDescription: "QuadWrap saves exported UV guides, painted textures, and 3D normal maps to your Photo Library."
+        UISupportedInterfaceOrientations:
+          - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
+        UISupportedInterfaceOrientations~ipad:
+          - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationPortraitUpsideDown
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
         CFBundleDocumentTypes:
           - CFBundleTypeName: Wavefront OBJ
             LSHandlerRank: Alternate
@@ -60,3 +90,10 @@ targets:
             UTTypeTagSpecification:
               public.filename-extension:
                 - glb
+schemes:
+  QuadWrap:
+    build:
+      targets:
+        QuadWrap: all
+    archive:
+      config: Release
