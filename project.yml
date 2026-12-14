@@ -25,9 +25,6 @@ targets:
     deploymentTarget: "15.0"
     sources:
       - path: Sources/QuadWrapApp
-        excludes:
-          - Resources/Assets.xcassets
-      - path: Sources/QuadWrapApp/Resources/Assets.xcassets
       - path: web
         type: folder
         buildPhase: resources
