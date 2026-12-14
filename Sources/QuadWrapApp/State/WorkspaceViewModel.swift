@@ -157,7 +157,7 @@ public final class WorkspaceViewModel: ObservableObject {
         guard let mesh, let topology else { return }
         do {
             let preview = try await Task.detached(priority: .userInitiated) {
-                try self.seamEditor.previewSeamChange(mesh: mesh, topology: topology, addEdges: add, removeEdges: remove)
+                try SeamEditorEngine().previewSeamChange(mesh: mesh, topology: topology, addEdges: add, removeEdges: remove)
             }.value
             self.pendingPreview = preview
             renderer?.updateGeometry(

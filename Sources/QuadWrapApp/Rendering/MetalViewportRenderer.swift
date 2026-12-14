@@ -227,7 +227,7 @@ public final class MetalViewportController: NSObject, MTKViewDelegate {
 
         // Build seam overlay line buffer (orange committed, cyan Quad Flow, teal preview, red seam-risk)
         var sVerts: [GPUSeamVertex] = []
-        func appendEdges(_ edges: some Sequence<EdgeKey>, color: SIMD4<Float>) {
+        func appendEdges<S: Sequence>(_ edges: S, color: SIMD4<Float>) where S.Element == EdgeKey {
             for e in edges {
                 let p0 = mesh.positions[Int(e.v0)]
                 let p1 = mesh.positions[Int(e.v1)]
