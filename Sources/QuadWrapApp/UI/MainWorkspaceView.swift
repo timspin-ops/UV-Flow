@@ -246,8 +246,8 @@ public struct MainWorkspaceView: View {
                         .foregroundStyle(.orange)
                     Image(systemName: "arrow.right")
                     Text(String(format: "After seam: %.1f%% (%.0f%% better)", preview.projectedScorePercent, preview.improvementPercent))
-                        .foregroundStyle(.green)
                         .bold()
+                        .foregroundStyle(.green)
                     Spacer()
                     Button("Cancel", role: .cancel) { vm.cancelPendingPreview() }
                         .buttonStyle(.bordered)
