@@ -274,9 +274,65 @@
     .vp-morph-bar { gap: 4px; padding: 4px 6px; }
     .vp-morph-bar #lblMorphStage { display: none; }
   }
+  /* Sleek Nano Banana Studio Splash Screen */
+  #splashScreen {
+    position: fixed; inset: 0; z-index: 90; display: flex; align-items: center; justify-content: center;
+    background: #0b0f17; transition: opacity 0.35s ease, transform 0.35s ease;
+  }
+  #splashScreen.hidden { opacity: 0; pointer-events: none; transform: scale(1.03); }
+  #splashScreen .splash-bg {
+    position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0.72;
+    filter: saturate(1.12) contrast(1.04);
+  }
+  #splashScreen .splash-vignette {
+    position: absolute; inset: 0;
+    background: radial-gradient(circle at 50% 42%, rgba(11,15,23,0.28) 0%, rgba(11,15,23,0.92) 82%);
+  }
+  #splashScreen .splash-card {
+    position: relative; z-index: 2; width: min(560px, calc(100vw - 28px));
+    padding: 24px 22px; border-radius: 20px; text-align: center;
+    background: rgba(15,23,42,0.74); backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px);
+    border: 1px solid rgba(45,212,191,0.38); box-shadow: 0 24px 64px rgba(0,0,0,0.72);
+    display: flex; flex-direction: column; gap: 14px; align-items: center;
+  }
+  .splash-title { font-size: clamp(26px, 5vw, 34px); font-weight: 900; letter-spacing: 0.4px; margin: 0; background: linear-gradient(135deg, #f8fafc 15%, #2dd4bf 70%, #fb923c 100%); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+  .splash-sub { font-size: 12.5px; color: #cbd5e1; margin: -6px 0 0; }
+  .splash-actions { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; width: 100%; }
+  .splash-tile {
+    padding: 12px 8px; border-radius: 14px; display: flex; flex-direction: column; align-items: center; gap: 5px;
+    background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.14); color: #f8fafc; font-size: 11.5px; font-weight: 700;
+  }
+  .splash-tile .big-ico { font-size: 24px; line-height: 1; }
+  .splash-tile.primary { background: linear-gradient(135deg, rgba(13,148,136,0.88), rgba(79,70,229,0.78)); border-color: rgba(45,212,191,0.7); }
+  .wiz-ico-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; }
+  .wiz-ico-tile {
+    padding: 7px 6px; border-radius: 9px; display: flex; flex-direction: column; align-items: center; gap: 2px;
+    font-size: 10.5px; font-weight: 700; text-align: center;
+  }
+  .wiz-ico-tile .t-ico { font-size: 17px; line-height: 1.1; }
+  .cam-presets {
+    position: absolute; top: 8px; right: 10px; z-index: 6; display: flex; gap: 3px;
+    background: rgba(15,23,42,0.78); padding: 3px; border-radius: 999px; border: 1px solid var(--border);
+  }
+  .cam-presets button { padding: 3px 7px; border-radius: 999px; font-size: 10px; font-weight: 700; border: none; background: transparent; color: #cbd5e1; }
+  .cam-presets button:hover { background: rgba(45,212,191,0.22); color: #fff; }
 </style>
 </head>
 <body>
+<div id="splashScreen">
+  <img class="splash-bg" src="./splash.jpg" alt="QuadWrap Studio" onerror="this.style.display='none'" />
+  <div class="splash-vignette"></div>
+  <div class="splash-card">
+    <h1 class="splash-title">QuadWrap Studio</h1>
+    <p class="splash-sub">3D Sculpt &rarr; Smart Seams &rarr; Paint &amp; Volumetric Textures &rarr; Procreate / GLB</p>
+    <div class="splash-actions">
+      <button id="btnSplashWizard" class="splash-tile primary"><span class="big-ico">✨</span>Guided Wizard</button>
+      <button id="btnSplashImport" class="splash-tile"><span class="big-ico">📂</span>Import 3D</button>
+      <button id="btnSplashPaint" class="splash-tile"><span class="big-ico">🎨</span>Paint Now</button>
+    </div>
+    <button id="btnSplashEnter" style="padding:7px 22px;border-radius:999px;font-size:12px;background:rgba(255,255,255,0.1);border-color:rgba(255,255,255,0.25);">Enter Studio &rarr;</button>
+  </div>
+</div>
 <div class="app">
   <div class="panel topbar">
     <span class="brand">QuadWrap</span>
@@ -353,92 +409,97 @@
 
       <!-- STEP 1 -->
       <div class="wiz-card" data-pane="1" style="display:none;">
-        <div class="sec-title">Step 1: Choose Your 3D Model</div>
-        <div class="wiz-copy">Pick a built-in sculpt to practice or import your own OBJ/GLB. Models start clean &amp; unseamed!</div>
+        <div class="sec-title">1. Pick Model</div>
         <div id="modelLibraryGrid" style="display:grid;grid-template-columns:1fr 1fr;gap:4px;"></div>
-        <div class="row-btns" style="gap:4px;margin-top:2px;">
-          <button id="btnPhotoScan" class="primary" data-help="Take or pick multiple photos around a real object to detect it and build a 3D mesh automatically!">📷 Photo Scan</button>
-          <button id="btnImportMesh" class="indigo" data-help="Pick an .obj or .glb file exported from Nomad Sculpt.">📂 Import OBJ</button>
+        <div class="wiz-ico-grid">
+          <button id="btnImportMesh" class="wiz-ico-tile indigo" data-help="Pick an .obj or .glb file exported from Nomad Sculpt."><span class="t-ico">📂</span>Import OBJ/GLB</button>
+          <button id="btnPhotoScan" class="wiz-ico-tile primary" data-help="Take or pick photos around a real object to build a 3D mesh!"><span class="t-ico">📷</span>Photo Scan</button>
+          <button id="btnOpenSlice" class="wiz-ico-tile" data-help="Open the 3D Split Tool to split your model or trim a base."><span class="t-ico">✂️</span>Split Model</button>
+          <button id="btnDemo" class="wiz-ico-tile" data-help="Load our classic 4-limbed procedural Dinosaur sculpt."><span class="t-ico">🦕</span>Classic Dino</button>
         </div>
-        <div class="row-btns" style="gap:4px;">
-          <button id="btnOpenSlice" data-help="Open the 3D Split Tool to split your model into separate models or trim a base.">✂️ Split Tool</button>
-          <button id="btnDemo" data-help="Load our classic 4-limbed procedural Dinosaur sculpt.">🦕 Classic Dino</button>
-        </div>
+        <button class="primary" onclick="document.getElementById('btnWizNext').click()">Next: 2. Seam &amp; Wrap &rarr;</button>
       </div>
 
       <!-- STEP 2 -->
       <div class="wiz-card" data-pane="2">
-        <div class="sec-title">Step 2: Split, Wrap &amp; Shape</div>
-        <div class="wiz-copy">Split your model into separate models first, or click <b>✨ Auto-Wrap</b> to unwrap into 2D!</div>
-
-        <button id="btnOpenSplitStep2" class="indigo" data-help="Open the 3D Split Tool: grab the sheet to move, drag 4 corners to resize, drag ↻ to rotate to any angle, and split into separate models!">✂️ Split Tool (Split Model)</button>
-
+        <div class="sec-title">2. Seam &amp; Wrap</div>
         <div class="slider-row">
-          <div class="slider-head"><span>Max Pieces</span><span id="lblMaxPieces" style="color:var(--accent);">1 piece</span></div>
-          <input id="slMaxPieces" type="range" min="1" max="10" step="1" value="1" data-help="Caps flat 2D pieces between 1 and 10." />
+          <div class="slider-head"><span>Pieces</span><span id="lblMaxPieces" style="color:var(--accent);">1 piece</span></div>
+          <input id="slMaxPieces" type="range" min="1" max="10" step="1" value="1" data-help="Choose target pieces, then tap Auto-Wrap." />
         </div>
-
-        <button id="btnShuffleLayout" class="primary" data-help="Automatically adds clean seams and unwraps into 2D (tap again to try another seam layout!).">✨ Auto-Wrap / Try Layout</button>
+        <button id="btnShuffleLayout" class="primary" data-help="Tests multiple seam strategies (Anatomical, Hard-Surface, Bilateral) and picks lowest distortion!">✨ Auto-Wrap (Best)</button>
         <div id="layoutNameBadge" class="badge" style="text-align:center;">Unseamed (Ready)</div>
-        <label class="toggle" data-help="Automatically detects tubes (arms, legs, tail, neck) and flat panels, unrolling them into clean upright paintable strips instead of curved blobs."><span>Smart Shape Fit (Tubes &amp; Flat)</span><input type="checkbox" id="ovSmartShapes" checked /></label>
-
-        <div class="slider-row">
-          <div class="slider-head"><span>2.5D Relief Peaks (Cut Stretch)</span><span id="lblPeakRelief" style="color:var(--accent);">0% (Flat)</span></div>
-          <input id="slPeakRelief" type="range" min="0" max="100" step="5" value="0" data-help="Raises smooth 3D peaks in high-distortion areas so stretch disappears while keeping a 2D-ish paintable sheet!" />
+        <div class="wiz-ico-grid">
+          <button id="btnOpenSplitStep2" class="wiz-ico-tile indigo" data-help="Split into separate 3D models at any angle!"><span class="t-ico">✂️</span>Split Tool</button>
+          <button id="btnSmoothSeams2" class="wiz-ico-tile" data-help="Smooth jagged seam lines into clean uniform lines!"><span class="t-ico">〰️</span>Smooth Seams</button>
+          <button id="btnRewrap" class="wiz-ico-tile" data-help="Re-run flattener on current seams."><span class="t-ico">🔄</span>Re-Wrap</button>
+          <button id="btnClearSeams" class="wiz-ico-tile" data-help="Clear all seams to draw your own."><span class="t-ico">🧹</span>Clear Seams</button>
         </div>
-
-        <div class="slider-row">
-          <div class="slider-head"><span>Space Between Pieces</span><span id="lblGap">2%</span></div>
-          <input id="slGap" type="range" min="1" max="6" step="1" value="2" data-help="Adds gap between 2D islands so Procreate brushes don't bleed." />
-        </div>
-
-        <div class="row-btns">
-          <button id="btnRewrap" data-help="Re-runs the flattener on your current seam cuts.">🔄 Re-Wrap</button>
-          <button id="btnSmoothSeams2" class="indigo" data-help="Smooths jagged seam lines by gently sliding seam vertices along the 3D surface into clean, uniform lines!">〰️ Smooth Seams</button>
-          <button id="btnClearSeams" data-help="Removes all cuts so you can draw your own.">🧹 Clear Seams</button>
-        </div>
+        <details style="font-size:11px;color:var(--muted);">
+          <summary style="cursor:pointer;font-weight:700;color:#cbd5e1;padding:3px 0;">⚙️ Advanced Wrap Options</summary>
+          <div style="display:flex;flex-direction:column;gap:6px;padding-top:6px;">
+            <label class="toggle"><span>Auto-Straighten Strips</span><input type="checkbox" id="ovSmartShapes" checked /></label>
+            <div class="slider-row">
+              <div class="slider-head"><span>2.5D Relief</span><span id="lblPeakRelief" style="color:var(--accent);">0%</span></div>
+              <input id="slPeakRelief" type="range" min="0" max="100" step="5" value="0" />
+            </div>
+            <div class="slider-row">
+              <div class="slider-head"><span>Piece Gap</span><span id="lblGap">2%</span></div>
+              <input id="slGap" type="range" min="1" max="6" step="1" value="2" />
+            </div>
+          </div>
+        </details>
+        <button class="primary" onclick="document.getElementById('btnWizNext').click()">Next: 3. Paint &amp; Texture &rarr;</button>
       </div>
 
       <!-- STEP 3 -->
       <div class="wiz-card" data-pane="3" style="display:none;">
-        <div class="sec-title">Step 3: Seams, Paint &amp; Nodes</div>
-        <div class="row-btns" style="gap:4px;">
-          <button id="btnAutoFix" class="fix" data-help="Finds the worst red limb/area and previews adding a hidden seam cut to turn it Green.">🩹 Auto-Fix</button>
-          <button id="btnSmoothSeams3" class="indigo" data-help="Slides vertices along active orange seams into clean, straight, uniform lines (Undoable)!">〰️ Smooth Seams</button>
+        <div class="sec-title">3. Paint &amp; Texture</div>
+        <div class="wiz-ico-grid">
+          <button id="btnQuickBasecoat" class="wiz-ico-tile primary" data-help="RADICAL 1-TAP AID: Auto-paints a studio-shaded basecoat using 3D height, belly/back lighting &amp; dark eye/crevice AO!"><span class="t-ico">🪄</span>Auto-Basecoat</button>
+          <button class="wiz-ico-tile indigo" onclick="document.querySelector('#flowBar [data-flow=f1]').click()" data-help="Freeze any 3D angle, unfold flat over 3D BG, paint crisp detail &amp; bake!"><span class="t-ico">📸</span>Freeze &amp; Unfold</button>
+          <button class="wiz-ico-tile" onclick="document.querySelector('#flowBar [data-flow=f6]').click()" data-help="14 realistic textures + 22-layer 3D Volumetric Fur/Hair/Leaves/Feathers!"><span class="t-ico">🦁</span>14 Textures</button>
+          <button class="wiz-ico-tile" onclick="document.querySelector('#flowBar [data-flow=f2]').click()" data-help="Bake shaded 3D Coloring-Book underlay beneath the 2D skin!"><span class="t-ico">🎨</span>Color Book</button>
+          <button class="wiz-ico-tile" onclick="document.querySelector('#flowBar [data-flow=f5]').click()" data-help="Tap any 3D spot to open a magnified 2D Detail Loupe!"><span class="t-ico">🔍</span>2D Loupe</button>
+          <button class="wiz-ico-tile" onclick="document.querySelector('#flowBar [data-flow=f3]').click()" data-help="Seam Ghost highlights &amp; bleeds 2D paint strokes across seams!"><span class="t-ico">🧵</span>Seam Ghost</button>
         </div>
-
+        <div id="basecoatPaletteRow" style="display:none;grid-template-columns:repeat(3,1fr);gap:3px;padding:4px;border-radius:8px;background:rgba(255,255,255,0.04);border:1px solid var(--border);"></div>
+        <div class="row-btns" style="gap:4px;">
+          <button id="btnAutoFix" class="fix" data-help="Auto-fixes worst stretched red spot.">🩹 Fix Red</button>
+          <button id="btnSmoothSeams3" class="indigo" data-help="Smooth jagged seams into uniform lines.">〰️ Smooth</button>
+        </div>
         <div class="slider-row">
-          <div class="slider-head"><span>Smooth / Relax Stretch</span><span id="lblRelax" style="color:var(--accent);">70%</span></div>
-          <input id="slRelax" type="range" min="0" max="100" step="10" value="70" data-help="Relaxes stretched faces cleanly toward their 3D size with 0 foldovers." />
+          <div class="slider-head"><span>Relax Stretch</span><span id="lblRelax" style="color:var(--accent);">70%</span></div>
+          <input id="slRelax" type="range" min="0" max="100" step="10" value="70" />
         </div>
-
-        <div class="sec-title" style="margin-top:2px;">3D &amp; 2D Tools</div>
+        <div class="sec-title" style="margin-top:2px;">Tools</div>
         <div id="toolButtons" class="col-btns"></div>
-
         <div class="row-btns" id="seamAssistRow">
-          <button id="btnSnapToggle" class="active" data-help="Snap ON locks seams along clean quad topology flow and parallel rings. Snap OFF lets you draw or slide seams freely.">🧲 Snap: ON</button>
-          <button id="btnFlipLoop" data-help="Rotates Cut Limb Ring angle by 45° (8 directions) to cross or follow limbs cleanly. On iPad: tap-and-drag directly on the model to steer 360°!">🔁 Loop 45°</button>
-          <button id="btnHoldRotate" data-help="Tap to toggle Orbit Lock (or hold the floating Hold: Orbit button) to rotate around the back without losing your seam!">🔒 Orbit</button>
+          <button id="btnSnapToggle" class="active">🧲 Snap</button>
+          <button id="btnFlipLoop">🔁 45°</button>
+          <button id="btnHoldRotate">🔒 Orbit</button>
         </div>
-        <button id="btnOpenSliceStep3" data-help="Open the 3D Split Tool to split into separate models or trim a floor/stand.">✂️ Split Tool</button>
-        <div class="sec-title" style="margin-top:4px;">Mesh Resolution &amp; Refinement</div>
-        <div class="row-btns" style="gap:4px;">
-          <select id="selTargetVerts" style="flex:1;background:rgba(255,255,255,0.08);color:var(--text);border:1px solid var(--border);border-radius:6px;padding:4px 6px;font-size:11px;">
-            <option value="10000">10k vertices</option>
-            <option value="25000" selected>25k vertices</option>
-            <option value="50000">50k vertices</option>
-            <option value="100000">100k vertices</option>
-            <option value="250000">250k (Native Metal)</option>
-            <option value="500000">500k (Native Metal)</option>
-            <option value="1000000">1M (Native Metal)</option>
-          </select>
-          <button id="btnApplyRes" class="indigo" data-help="Subdivides or decimates the 3D mesh toward the selected vertex resolution target.">⚡ Match</button>
-        </div>
-        <div class="row-btns" style="gap:4px;">
-          <button id="btnSubdivide" data-help="1-to-4 watertight Loop subdivision (4x faces, smoother silhouette).">➕ Subdiv</button>
-          <button id="btnDecimate" data-help="Manifold-safe edge collapse reducing vertex count by ~30%.">➖ Decim</button>
-          <button id="btnSmoothMesh" data-help="Volume-preserving Taubin smoothing pass (removes scan bumps).">💧 Smooth</button>
-        </div>
+        <button id="btnOpenSliceStep3">✂️ Split Tool</button>
+        <details style="font-size:11px;color:var(--muted);">
+          <summary style="cursor:pointer;font-weight:700;color:#cbd5e1;padding:3px 0;">⚙️ Mesh Refinement</summary>
+          <div style="display:flex;flex-direction:column;gap:5px;padding-top:5px;">
+            <div class="row-btns" style="gap:4px;">
+              <select id="selTargetVerts" style="flex:1;padding:4px 6px;font-size:11px;">
+                <option value="10000">10k verts</option>
+                <option value="25000" selected>25k verts</option>
+                <option value="50000">50k verts</option>
+                <option value="100000">100k verts</option>
+              </select>
+              <button id="btnApplyRes" class="indigo">⚡ Match</button>
+            </div>
+            <div class="row-btns" style="gap:4px;">
+              <button id="btnSubdivide">➕ Subdiv</button>
+              <button id="btnDecimate">➖ Decim</button>
+              <button id="btnSmoothMesh">💧 Smooth</button>
+            </div>
+          </div>
+        </details>
+        <button class="primary" onclick="document.getElementById('btnWizNext').click()">Next: 4. Export &rarr;</button>
       </div>
 
       <!-- STEP 4 -->
@@ -468,6 +529,12 @@
     <div class="viewports" id="viewportsSplit">
       <div class="vp-box" id="vp3dPanel">
         <div class="vp-label">3D Model</div>
+        <div class="cam-presets" id="camPresets" title="Quick 3D Camera Angles">
+          <button id="btnCamFront" title="Front View">Front</button>
+          <button id="btnCamSide" title="Side Profile">Side</button>
+          <button id="btnCamTop" title="Top View">Top</button>
+          <button id="btnCamReset" title="Reset 3/4 View">↺</button>
+        </div>
         <div class="vp-sync" id="sync3dBadge">Face #0</div>
         <div id="partFocusBar"></div>
         <canvas id="glCanvas" class="vp-canvas"></canvas>
@@ -895,7 +962,7 @@
 (() => {
   'use strict';
   if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
-    navigator.serviceWorker.register('./sw.js?v=17').then((reg) => reg.update()).catch(() => {});
+    navigator.serviceWorker.register('./sw.js?v=18').then((reg) => reg.update()).catch(() => {});
     let swRefreshed = false;
     navigator.serviceWorker.addEventListener('controllerchange', () => {
       if (!swRefreshed) { swRefreshed = true; location.reload(); }
@@ -4936,49 +5003,66 @@
     uniform sampler2D uTex;
     uniform mediump float uShellT, uFurScale, uFurThick, uShapeKind;
     uniform mediump vec3 uColRoot, uColTip;
-    float h3(vec3 p) {
-      return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453);
+    float h2(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+    float vnoise(vec2 p) {
+      vec2 i = floor(p), f = fract(p);
+      f = f * f * (3.0 - 2.0 * f);
+      return mix(mix(h2(i), h2(i + vec2(1.0, 0.0)), f.x), mix(h2(i + vec2(0.0, 1.0)), h2(i + vec2(1.0, 1.0)), f.x), f.y);
     }
     void main() {
       if (vHi < -0.5 || vCls < -0.5) discard;
-      // Shape-specific cell proportions:
-      // 0 = Tufted Fur, 1 = Flowing Hair (elongated wisps), 2 = Drooping Leaves (broad flat blades), 3 = Swept Feathers (fanned vanes)
-      vec3 scaleStretch = vec3(1.0);
-      if (uShapeKind > 0.5 && uShapeKind < 1.5) scaleStretch = vec3(1.65, 0.55, 1.65);
-      else if (uShapeKind >= 1.5 && uShapeKind < 2.5) scaleStretch = vec3(0.55, 0.72, 0.55);
-      else if (uShapeKind >= 2.5) scaleStretch = vec3(0.95, 0.62, 0.95);
-      vec3 cellPos = vWorldPos * uFurScale * scaleStretch;
-      vec3 id = floor(cellPos);
-      vec3 f = fract(cellPos) - 0.5;
-      float rnd = h3(id);
-      float rnd2 = h3(id + vec3(17.3, 9.1, 4.7));
-      vec3 jitter = vec3(rnd - 0.5, rnd2 - 0.5, fract(rnd * 13.7) - 0.5) * 0.36;
-      vec3 rel = f - jitter;
-      float maxLen = 0.46 + rnd * 0.54;
-      if (uShellT > maxLen) discard;
-      float tNorm = uShellT / maxLen;
-      float d = length(rel);
-      float taper = max(0.03, (1.0 - tNorm) * (0.24 + uFurThick * 0.44));
+      // Tri-planar anisotropic strand coordinates (eliminates circular polka-dots completely!)
+      vec3 an = abs(normalize(vNorm));
+      vec2 uvP = (an.x > an.y && an.x > an.z) ? vWorldPos.zy : ((an.y > an.z) ? vWorldPos.xz : vWorldPos.xy);
+      float density = uFurScale * 0.42;
+      float strandMask = 0.0;
+      float rndTone = 0.5;
       if (uShapeKind >= 1.5 && uShapeKind < 2.5) {
-        // Drooping teardrop leaf blade: widens in middle, tapers sharply at stem & pointed tip!
-        float leafProfile = sin(clamp(tNorm, 0.05, 0.98) * 3.14159);
-        d = length(vec3(rel.x * 1.1, rel.y * 1.65, rel.z * 1.1));
-        taper = max(0.04, leafProfile * (0.34 + uFurThick * 0.36));
+        // Drooping teardrop botanical leaf blades
+        vec2 lc = uvP * (density * 0.42);
+        vec2 id = floor(lc), f = fract(lc) - 0.5;
+        float r1 = h2(id), r2 = h2(id + vec2(19.1, 7.3));
+        float maxL = 0.52 + r1 * 0.48;
+        if (uShellT > maxL) discard;
+        float tN = uShellT / maxL;
+        float wLeaf = sin(clamp(tN, 0.05, 0.98) * 3.14159) * (0.28 + uFurThick * 0.24);
+        if (abs(f.x + (r2 - 0.5) * 0.22) > wLeaf || abs(f.y) > 0.46) discard;
+        strandMask = 1.0; rndTone = r2;
       } else if (uShapeKind >= 2.5) {
-        // Swept flat feather vane with tapered tip
-        d = length(vec3(rel.x * 0.85, rel.y * 1.5, rel.z * 0.85));
-        taper = max(0.03, (1.0 - tNorm * 0.85) * (0.30 + uFurThick * 0.38));
+        // Layered overlapping feather vanes with fine diagonal barbs
+        vec2 fc = vec2(uvP.x * density * 0.58, uvP.y * density * 0.34);
+        vec2 id = floor(fc), f = fract(fc) - 0.5;
+        float r1 = h2(id), r2 = h2(id + vec2(11.7, 23.4));
+        float maxL = 0.55 + r1 * 0.45;
+        if (uShellT > maxL) discard;
+        float tN = uShellT / maxL;
+        float vaneW = (0.36 + uFurThick * 0.18) * (1.0 - tN * 0.72);
+        float barb = 0.75 + 0.25 * sin((f.y * 22.0 - abs(f.x) * 28.0) * 3.14159);
+        if (abs(f.x) > vaneW * barb) discard;
+        strandMask = 1.0; rndTone = r2;
+      } else {
+        // True Anisotropic Fine Fibrous Fur / Flowing Hair (3 layered fibrous octaves — ZERO circles!)
+        float stretchY = (uShapeKind > 0.5) ? 0.16 : 0.32;
+        vec2 p1 = vec2(uvP.x * density * 1.45, uvP.y * density * stretchY);
+        float clump = vnoise(p1 * 0.35) * 0.55;
+        float f1 = vnoise(vec2(p1.x * 1.8 + clump * 2.2, p1.y));
+        float f2 = vnoise(vec2(p1.x * 4.2 - clump * 1.6, p1.y * 1.7 + 3.1));
+        float f3 = vnoise(vec2(p1.x * 8.5, p1.y * 2.6 + 7.4));
+        float fiber = f1 * 0.46 + f2 * 0.34 + f3 * 0.20;
+        float threshold = mix(0.24, 0.84, pow(uShellT, 0.85)) - (uFurThick - 0.5) * 0.22;
+        if (fiber < threshold) discard;
+        strandMask = smoothstep(threshold, threshold + 0.14, fiber);
+        rndTone = f2;
       }
-      if (d > taper) discard;
       vec3 n = normalize(vNorm);
       float ndotl = max(0.0, dot(n, normalize(vec3(0.45, 0.72, 0.65))));
-      float rim = pow(max(0.0001, 1.0 - clamp(abs(n.z), 0.0, 1.0)), 2.0) * 0.44;
-      float ao = 0.34 + 0.66 * uShellT;
+      float rim = pow(max(0.0001, 1.0 - clamp(abs(n.z), 0.0, 1.0)), 2.0) * 0.48;
+      float ao = 0.30 + 0.70 * pow(uShellT, 0.75);
       vec4 texC = texture2D(uTex, vec2(vUV.x, 1.0 - vUV.y));
       vec3 strandCol = mix(uColRoot, uColTip, clamp(uShellT * 1.15, 0.0, 1.0));
-      strandCol = mix(strandCol, texC.rgb, 0.36);
-      strandCol *= (0.86 + rnd2 * 0.28);
-      vec3 lit = strandCol * (0.32 + ndotl * 0.64 + rim) * ao;
+      strandCol = mix(strandCol, texC.rgb, 0.38);
+      strandCol *= (0.84 + rndTone * 0.32);
+      vec3 lit = strandCol * (0.30 + ndotl * 0.66 + rim) * ao;
       gl_FragColor = vec4(lit, 1.0);
     }`;
   function compileProg(vsSrc, fsSrc) {
@@ -10749,10 +10833,13 @@
           inst: '<b>Stage 1 — Pick Texture Shape &amp; Tune Live 3D Flow:</b><ol><li>Pick a directional shape (<b>Tufted Fur</b>, <b>Flowing Hair</b>, <b>Drooping Leaves</b>, <b>Swept Feathers</b>, <b>Scales</b>, <b>Bark</b>) or 1-tap preset.</li><li>Drag <b>Density</b>, <b>Length</b>, <b>Thickness</b>, <b>Droop</b>, <b>Curl</b> &amp; <b>Direction</b> — live 3D volumetric shells respond at 60fps!</li></ol>',
           renderControls: (box) => {
             const surfs = [
-              ['fur', '🦁 Tufted Fur'], ['hair', '🌊 Flowing Hair'],
-              ['leaves', '🍂 Drooping Leaves'], ['feathers', '🦅 Swept Feathers'],
-              ['scales', '🐉 Dragon Scales'], ['bark', '🪵 Tree Bark'],
-              ['leather', '👜 Leather'], ['stone', '🪨 Stone']
+              ['fur', '🦁 Fine Fur'], ['hair', '🌊 Silky Hair'],
+              ['leaves', '🍂 Foliage'], ['feathers', '🦅 Plumage'],
+              ['scales', '🐉 Scales'], ['bark', '🪵 Bark'],
+              ['leather', '👜 Leather'], ['stone', '🪨 Stone'],
+              ['fabric', '🧶 Woven'], ['wood', '🪚 Wood'],
+              ['metal', '⚙️ Metal'], ['ceramic', '🏺 Ceramic'],
+              ['ice', '❄️ Ice'], ['moss', '🌿 Moss']
             ];
             const presets = [
               { lbl: '🦁 Plush Fur', t: 'fur', a: '#6e3f1d', b: '#f2c785', g: 'strand', tv: 0.40, dm: 'gravity', sz: 14.0, th: 0.58, rl: 0.95, sh: 0.25, vl: 0.85, fl: 0.16, fd: 0.11, fc: 0.28 },
@@ -11061,6 +11148,65 @@
       const dome = Math.pow(edge, 0.55);
       return { h: dome, tipT: dome, ao: 0.38 + 0.62 * dome, cellId: bestCid };
     }
+    if (type === 'fabric') {
+      // Woven twill / denim over-under warp & weft threads
+      const freq = 4.5 + (1 - th) * 3.5;
+      const gx = Math.sin(u * freq * Math.PI * 2), gy = Math.sin(v * freq * Math.PI * 2);
+      const cell = (Math.floor(u * freq) + Math.floor(v * freq)) & 1;
+      const weave = cell ? (0.65 + 0.35 * gx) : (0.65 + 0.35 * gy);
+      const micro = 0.5 + 0.5 * Math.sin((u + v) * freq * 12.0);
+      const h = Math.max(0, Math.min(1, weave * 0.85 + micro * 0.15));
+      return { h, tipT: h, ao: 0.45 + 0.55 * h, cellId: cell * 0.3 + 0.35 };
+    }
+    if (type === 'wood') {
+      // Organic polished cathedral wood grain rings & fine fibers
+      const warp = Math.sin(v * 0.9 + Math.sin(u * 1.4)) * 0.6;
+      const ring = 0.5 + 0.5 * Math.sin((Math.hypot(u * 1.6, (v * 0.35)) + warp) * (4.5 + (1 - th) * 3.0) * Math.PI);
+      const fiber = (0.5 + 0.5 * Math.sin(u * 26.0 + v * 2.0)) * 0.18;
+      const h = Math.max(0, Math.min(1, ring * 0.82 + fiber));
+      return { h, tipT: ring, ao: 0.52 + 0.48 * h, cellId: ring };
+    }
+    if (type === 'metal') {
+      // Brushed armor / steel directional micro-scratches
+      const scratch = hash2D(Math.floor(u * 38.0), Math.floor(v * 3.5));
+      const band = 0.5 + 0.5 * Math.sin(u * 18.0 + scratch * 2.5);
+      const h = Math.max(0, Math.min(1, 0.45 + band * 0.35 + scratch * 0.2));
+      return { h, tipT: h, ao: 0.65 + 0.35 * h, cellId: scratch };
+    }
+    if (type === 'ceramic') {
+      // Glossy porcelain with delicate Voronoi crackle glaze
+      const ix = Math.floor(u * 1.8), iy = Math.floor(v * 1.8);
+      const fx = u * 1.8 - ix, fy = v * 1.8 - iy;
+      let d1 = 9, d2 = 9, cid = 0.5;
+      for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+        const cx = ix + dx, cy = iy + dy;
+        const d = Math.hypot(dx + 0.2 + 0.6 * hash2D(cx * 11.1, cy * 29.7) - fx, dy + 0.2 + 0.6 * hash2D(cx * 41.3, cy * 13.9) - fy);
+        if (d < d1) { d2 = d1; d1 = d; cid = hash2D(cx * 3.7, cy * 7.1); } else if (d < d2) d2 = d;
+      }
+      const crack = Math.min(1, (d2 - d1) / 0.065);
+      return { h: 0.25 + 0.75 * crack, tipT: 0.4 + 0.6 * crack, ao: 0.30 + 0.70 * crack, cellId: cid };
+    }
+    if (type === 'ice') {
+      // Sharp crystalline Voronoi ice facets
+      const ix = Math.floor(u * 2.4), iy = Math.floor(v * 2.4);
+      const fx = u * 2.4 - ix, fy = v * 2.4 - iy;
+      let d1 = 9, d2 = 9, cid = 0.5;
+      for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+        const cx = ix + dx, cy = iy + dy;
+        const d = Math.hypot(dx + 0.15 + 0.7 * hash2D(cx * 17.3, cy * 31.1) - fx, dy + 0.15 + 0.7 * hash2D(cx * 53.7, cy * 19.3) - fy);
+        if (d < d1) { d2 = d1; d1 = d; cid = hash2D(cx * 9.3, cy * 14.7); } else if (d < d2) d2 = d;
+      }
+      const facet = Math.max(0, Math.min(1, (d2 - d1) * 1.4));
+      return { h: 0.35 + 0.65 * facet, tipT: cid * 0.55 + facet * 0.45, ao: 0.48 + 0.52 * facet, cellId: cid };
+    }
+    if (type === 'moss') {
+      // Clustered velvety moss & lichen micro-tufts
+      const c1 = 0.5 + 0.5 * Math.sin(u * 4.5 + Math.sin(v * 4.2));
+      const c2 = 0.5 + 0.5 * Math.sin(v * 11.0 + u * 9.5 + c1 * 3.0);
+      const sp = hash2D(Math.floor(u * 14), Math.floor(v * 14));
+      const h = Math.max(0, Math.min(1, c1 * 0.45 + c2 * 0.35 + sp * 0.20));
+      return { h, tipT: h, ao: 0.28 + 0.72 * h, cellId: c1 };
+    }
     // 'stone' — craggy sedimentary strata + micro-pitting
     const n1 = Math.sin(u * 2.4 + Math.sin(v * 3.1)) * 0.5 + 0.5;
     const n2 = Math.sin(v * (6.0 - th * 2.5) + n1 * 2.2) * 0.5 + 0.5;
@@ -11214,7 +11360,7 @@
     }
     nctx.putImageData(nImg, 0, 0);
     cfg.normalCanvas = nc;
-    cfg.volumetricOn = ['fur', 'hair', 'feathers', 'leaves'].includes(cfg.surfType);
+    cfg.volumetricOn = ['fur', 'hair', 'feathers', 'leaves', 'moss'].includes(cfg.surfType);
     syncNormalMapToGPU();
 
     const ovT = document.getElementById('ovTex'), ovH = document.getElementById('ovHeat');
@@ -11333,6 +11479,114 @@
       }
     }
     loadAndSolveMesh(buildDemoDinosaur(), true);
+  }
+
+  // ===== Splash Screen, 3D Camera Presets & Radical 1-Tap Smart Auto-Basecoat =====
+  const splashEl = document.getElementById('splashScreen');
+  const hideSplash = () => { if (splashEl) splashEl.classList.add('hidden'); };
+  if (document.getElementById('btnSplashEnter')) document.getElementById('btnSplashEnter').onclick = hideSplash;
+  if (document.getElementById('btnSplashWizard')) document.getElementById('btnSplashWizard').onclick = () => { hideSplash(); setActiveFlow('classic'); setWizardStep(1); };
+  if (document.getElementById('btnSplashImport')) document.getElementById('btnSplashImport').onclick = () => { hideSplash(); setWizardStep(1); document.getElementById('fileMesh').click(); };
+  if (document.getElementById('btnSplashPaint')) document.getElementById('btnSplashPaint').onclick = () => { hideSplash(); setActiveFlow('f1'); };
+
+  if (document.getElementById('btnCamFront')) document.getElementById('btnCamFront').onclick = () => { state.cam.yaw = 0; state.cam.pitch = 0.08; };
+  if (document.getElementById('btnCamSide')) document.getElementById('btnCamSide').onclick = () => { state.cam.yaw = Math.PI * 0.5; state.cam.pitch = 0.08; };
+  if (document.getElementById('btnCamTop')) document.getElementById('btnCamTop').onclick = () => { state.cam.yaw = 0; state.cam.pitch = 1.38; };
+  if (document.getElementById('btnCamReset')) document.getElementById('btnCamReset').onclick = () => { state.cam.yaw = 1.02; state.cam.pitch = 0.22; };
+
+  // RADICAL 1-TAP AID: Anatomy + Curvature + Height + Cavity Studio Auto-Basecoat Painter!
+  const BASECOAT_PALETTES = [
+    { id: 'jungle',  lbl: '🦖 Jungle',  top: [42, 128, 72],  mid: [76, 158, 86],  belly: [218, 206, 152], crevice: [22, 52, 34],  ridge: [164, 214, 118] },
+    { id: 'lava',    lbl: '🔥 Dragon',  top: [148, 34, 26],  mid: [198, 68, 32],  belly: [242, 178, 74],  crevice: [42, 14, 18],  ridge: [255, 198, 92] },
+    { id: 'frost',   lbl: '❄️ Frost',   top: [78, 138, 198], mid: [148, 198, 236],belly: [232, 244, 255], crevice: [34, 62, 108], ridge: [245, 252, 255] },
+    { id: 'plush',   lbl: '🧸 Plush',   top: [138, 84, 46],  mid: [178, 118, 68], belly: [236, 204, 162], crevice: [66, 36, 18],  ridge: [234, 188, 132] },
+    { id: 'cottage', lbl: '🏠 Cottage', top: [156, 62, 52],  mid: [226, 214, 194],belly: [118, 112, 104], crevice: [64, 54, 48],  ridge: [248, 242, 230] },
+    { id: 'armor',   lbl: '🤖 Armor',   top: [72, 92, 124],  mid: [116, 136, 168],belly: [52, 62, 80],    crevice: [22, 28, 42],  ridge: [196, 224, 255] }
+  ];
+
+  function applySmartAutoBasecoat(palId = 'jungle') {
+    if (!state.mesh) return;
+    ensureUnwrappedForFlow(2);
+    const pal = BASECOAT_PALETTES.find((p) => p.id === palId) || BASECOAT_PALETTES[0];
+    const m = state.mesh, p = ensurePaintCanvas(true), ly = p.layers[p.activeLayerIdx] || p.layers[0];
+    const sz = p.res, img = ly.ctx.getImageData(0, 0, sz, sz), dst = img.data;
+    const ao = computeVertexCreviceAO(m), b = getMeshBounds(m);
+    const spanY = Math.max(0.1, b.max[1] - b.min[1]);
+    for (let ti = 0; ti < m.triangles.length; ti++) {
+      if (m.capFlags && m.capFlags[ti]) continue;
+      const [i0, i1, i2] = m.triangles[ti];
+      const p0 = m.positions[i0], p1 = m.positions[i1], p2 = m.positions[i2];
+      const n0 = m.normals[i0], n1 = m.normals[i1], n2 = m.normals[i2];
+      const ao0 = ao[i0], ao1 = ao[i1], ao2 = ao[i2];
+      const ub = ti * 6;
+      const ux0 = m.cornerUVs[ub]*sz, uy0 = (1 - m.cornerUVs[ub+1])*sz;
+      const ux1 = m.cornerUVs[ub+2]*sz, uy1 = (1 - m.cornerUVs[ub+3])*sz;
+      const ux2 = m.cornerUVs[ub+4]*sz, uy2 = (1 - m.cornerUVs[ub+5])*sz;
+      const areaUV = (ux1 - ux0)*(uy2 - uy0) - (ux2 - ux0)*(uy1 - uy0);
+      if (Math.abs(areaUV) < 0.04) continue;
+      const minX = Math.max(0, Math.floor(Math.min(ux0, ux1, ux2)) - 1), maxX = Math.min(sz - 1, Math.ceil(Math.max(ux0, ux1, ux2)) + 1);
+      const minY = Math.max(0, Math.floor(Math.min(uy0, uy1, uy2)) - 1), maxY = Math.min(sz - 1, Math.ceil(Math.max(uy0, uy1, uy2)) + 1);
+      for (let py = minY; py <= maxY; py++) {
+        for (let px = minX; px <= maxX; px++) {
+          const w0 = ((ux1 - px)*(uy2 - py) - (ux2 - px)*(uy1 - py)) / areaUV;
+          const w1 = ((ux2 - px)*(uy0 - py) - (ux0 - px)*(uy2 - py)) / areaUV;
+          const w2 = 1 - w0 - w1;
+          if (w0 < -0.05 || w1 < -0.05 || w2 < -0.05) continue;
+          const cw0 = Math.max(0, w0), cw1 = Math.max(0, w1), cw2 = Math.max(0, w2), cs = cw0 + cw1 + cw2 || 1;
+          const b0 = cw0/cs, b1 = cw1/cs, b2 = cw2/cs;
+          const wy = (p0[1]*b0 + p1[1]*b1 + p2[1]*b2 - b.min[1]) / spanY;
+          const ny = n0[1]*b0 + n1[1]*b1 + n2[1]*b2;
+          const wao = ao0*b0 + ao1*b1 + ao2*b2;
+          // Blend Belly (down-facing / low) -> Mid -> Sunlit Top (up-facing / high)
+          const topT = Math.max(0, Math.min(1, wy * 0.55 + (ny * 0.5 + 0.5) * 0.55));
+          let r, g, bl;
+          if (topT < 0.45) {
+            const t = topT / 0.45;
+            r = pal.belly[0] + (pal.mid[0] - pal.belly[0]) * t;
+            g = pal.belly[1] + (pal.mid[1] - pal.belly[1]) * t;
+            bl = pal.belly[2] + (pal.mid[2] - pal.belly[2]) * t;
+          } else {
+            const t = (topT - 0.45) / 0.55;
+            r = pal.mid[0] + (pal.top[0] - pal.mid[0]) * t;
+            g = pal.mid[1] + (pal.top[1] - pal.mid[1]) * t;
+            bl = pal.mid[2] + (pal.top[2] - pal.mid[2]) * t;
+          }
+          // Deepen crevices (eye sockets, underarms, mouth) & brighten convex ridges (brows, spine, claws)!
+          if (wao < 0.86) {
+            const ct = Math.min(1, (0.86 - wao) * 1.9);
+            r = r * (1 - ct) + pal.crevice[0] * ct;
+            g = g * (1 - ct) + pal.crevice[1] * ct;
+            bl = bl * (1 - ct) + pal.crevice[2] * ct;
+          } else if (wao > 1.02) {
+            const rt = Math.min(0.65, (wao - 1.02) * 2.2);
+            r = r * (1 - rt) + pal.ridge[0] * rt;
+            g = g * (1 - rt) + pal.ridge[1] * rt;
+            bl = bl * (1 - rt) + pal.ridge[2] * rt;
+          }
+          const di = (py * sz + px) * 4;
+          dst[di] = clamp255(r); dst[di + 1] = clamp255(g); dst[di + 2] = clamp255(bl); dst[di + 3] = 255;
+        }
+      }
+    }
+    ly.ctx.putImageData(img, 0, 0);
+    p.hasStrokes = true;
+    compositePaintLayers();
+    const ovT = document.getElementById('ovTex'), ovH = document.getElementById('ovHeat');
+    if (ovT) ovT.checked = true; if (ovH) ovH.checked = false;
+    render2DUV();
+    showToast(`Painted studio "${pal.lbl}" Auto-Basecoat (belly/back + dark crevices + bright ridges)! Now paint details on top!`);
+  }
+
+  const bcRow = document.getElementById('basecoatPaletteRow');
+  const btnBC = document.getElementById('btnQuickBasecoat');
+  if (bcRow && btnBC) {
+    bcRow.innerHTML = BASECOAT_PALETTES.map((pl) => `<button style="padding:4px 2px;font-size:10px;" data-bc="${pl.id}">${pl.lbl}</button>`).join('');
+    bcRow.querySelectorAll('[data-bc]').forEach((b) => b.onclick = () => applySmartAutoBasecoat(b.dataset.bc));
+    btnBC.onclick = () => {
+      const open = bcRow.style.display === 'grid';
+      bcRow.style.display = open ? 'none' : 'grid';
+      if (!open) applySmartAutoBasecoat('jungle');
+    };
   }
 
   window.addEventListener('resize', () => render2DUV());
