@@ -37,7 +37,7 @@ targets:
       - sdk: UniformTypeIdentifiers.framework
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: com.quadwrap.app
+        PRODUCT_BUNDLE_IDENTIFIER: com.quadwrap.ipad
         INFOPLIST_KEY_CFBundleDisplayName: QuadWrap
         INFOPLIST_KEY_UILaunchScreen_Generation: YES
         INFOPLIST_KEY_UIRequiresFullScreen: NO
